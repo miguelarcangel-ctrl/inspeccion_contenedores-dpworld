@@ -25,6 +25,9 @@ module.exports={nombre:'Ciclo de importación',async run({browser,ok,L}){
   const paso=async to=>{await L.act(p,'adv',{b:b.id,c:c0,to});await L.act(p,'doAdv',{b:b.id,c:c0,to});return (await L.st(p)).bookings.find(x=>x.id===b.id).containers[0];};
   let c=await paso('retiro');ok(c.status==='retiro'&&!!c.seal,'retiro lleno con sello de llegada');
   c=await paso('bodega');ok(c.status==='bodega'&&c.recv,'descargado con recepción');
+  await L.salir(p);await L.login(p,'coordina');await L.act(p,'asig2',{b:b.id,c:c0,car:'c1'});await L.act(p,'asig2Do',{b:b.id,c:c0,car:'c1'});
+  ok(!!(await L.st(p)).bookings.find(x=>x.id===b.id).containers.find(x=>x.id===c0).tramos[1],'coordinación asigna el chofer del tramo 2');
+  await L.salir(p);await L.login(p,'costa');
   c=await paso('transito');ok(c.status==='transito','vacío en camino');
   c=await paso('devuelto');ok(c.status==='devuelto','vacío devuelto');
   ok(!(await L.st(p)).bookings.find(x=>x.id===b.id).containers.some(x=>x.status==='entregado'),'importación sin etapa "entregado"');

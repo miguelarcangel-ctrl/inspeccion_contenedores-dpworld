@@ -94,6 +94,42 @@ const LBL_I={retiro:'Retiro lleno',bodega:'Descargado',transito:'Vacío en camin
 const SHORT_I={retiro:'Ret. lleno',bodega:'Descarg.',transito:'Vacío',devuelto:'Devuelto'};
 const lbl=(b,k)=>(isImpo(b)&&LBL_I[k])||LBL[k];
 const stagesOf=b=>isImpo(b)?ST.filter(x=>x.k!=='entregado'):ST;
+/* L6 · dos tramos por contenedor (pueden ser choferes distintos) y estado en bodega.
+   c.tramos=[{carrierId,driverId,truckId,driver,plate,ret,ent,asg}] · c.bod={estado,desde,motivo,hist:[]} · c.status sigue como etapa general */
+const BOD_E={expo:[['cargando','Cargando'],['esp_merc','En espera de mercancía'],['esp_pers','En espera de personal o equipo'],['no_carga','No se puede cargar',1]],
+  impo:[['descargando','Descargando'],['sello','Sello no coincide o daño',1],['no_desc','No se puede descargar',1]]};
+const BOD_FIN={expo:'Carga completa',impo:'Descarga completa'};
+const TRAMO_L={expo:[['Retirado del puerto · vacío','Entregado en bodega'],['Retirado de bodega · lleno','Entregado en puerto']],
+  impo:[['Retirado del puerto · lleno','Entregado en bodega'],['Retirado de bodega · vacío','Devuelto en puerto']]};
+const tk=b=>isImpo(b)?'impo':'expo';
+const T1=c=>(c.tramos||[])[0],T2=c=>(c.tramos||[])[1];
+const bodLbl=(b,e)=>e==='llego'?'Recién llegado':e==='completa'?BOD_FIN[tk(b)]:((BOD_E[tk(b)].find(x=>x[0]===e)||[0,e])[1]);
+function lugar(b,c){
+  const i=IDX[c.status];
+  if(i<IDX.retiro)return 'porRet';
+  if(c.status==='retiro')return T1(c)&&T1(c).ent?'bodega':'rutaBod';
+  if(c.status==='bodega')return T2(c)?'asig2':'listo';
+  if(c.status==='transito')return 'rutaPto';
+  return 'fin';
+}
+const LUGAR_L=b=>({porRet:'Por retirar en puerto',rutaBod:'En ruta a bodega',bodega:'En bodega',listo:'Listo · asignar chofer',asig2:'Chofer asignado · por retirar de bodega',rutaPto:'En ruta a puerto',fin:isImpo(b)?'Devuelto':'Entregado'});
+const portT=(b,n)=>puertoDe(n===1?b.pickLoc:b.delLoc);
+function tramoSync(b,c,to){
+  // cada marca de etapa deja su hora en el tramo que corresponde
+  const now=(c.t||{})[to]||Date.now(),base=()=>({carrierId:c.carrierId,driverId:c.driverId||null,truckId:c.truckId||null,driver:c.driver||'',plate:c.plate||''});c.tramos=c.tramos||[];
+  if(to==='retiro')c.tramos[0]=Object.assign(c.tramos[0]||{},base(),{ret:now});
+  else if(to==='bodega'){const t=c.tramos[0]||(c.tramos[0]=base());if(!t.ent)t.ent=now;c.bod=c.bod||{hist:[]};c.bod.estado='completa';c.bod.desde=now;c.bod.motivo='';(c.bod.hist=c.bod.hist||[]).push({e:'completa',at:now,u:ui.user||''});}
+  else if(to==='transito'){const t=c.tramos[1]||(c.tramos[1]=base());t.ret=now;}
+  else if(to==='entregado'||(isImpo(b)&&to==='devuelto')){const t=c.tramos[1]||(c.tramos[1]=base());if(!t.ret)t.ret=now;t.ent=now;}
+}
+function tramoTrim(b,c){
+  // corrección hacia atrás: se borra lo que queda después de la nueva etapa
+  const i=IDX[c.status];c.tramos=c.tramos||[];
+  if(i<IDX.retiro){c.tramos=[];c.bod=null;return;}
+  if(i<IDX.bodega){c.tramos.length=Math.min(c.tramos.length,1);if(c.bod&&c.bod.estado==='completa'){c.bod.estado=c.tramos[0]&&c.tramos[0].ent?'llego':null;}}
+  if(i<IDX.transito&&c.tramos[1]){delete c.tramos[1].ret;delete c.tramos[1].ent;}
+  if(c.status==='transito'&&c.tramos[1])delete c.tramos[1].ent;
+}
 const ADU=[['bl','Liberación de la naviera (BL)'],['lev','Levante de aduana / DMC']];
 const liberado=b=>!isImpo(b)||!!(b.aduana&&b.aduana.bl&&b.aduana.lev);
 /* documentos por booking (L4): [clave, nombre, bloquea el retiro] · BL y levante viven en b.aduana */
@@ -147,6 +183,10 @@ function migrate(){
   if(state.users&&!state.users.some(u=>u.role==='coord'))state.users.push(Object.assign({pass:'demo',active:true},USERS0.find(x=>x.role==='coord')));
   (state.confs||[]).forEach(f=>{if(f.status==='pendiente'){f.status='auto';const b=B(f.bookingId);if(b)b.containers.forEach(c=>{if(c.confId===f.id&&c.status==='confirmado'){c.status='asignado';stamp(c,'asignado');}});}});
   if(!state.flota)state.flota=seedFlota();
+  // tramos (L6): se arman con las horas que ya tiene cada contenedor
+  if(!state.tramosV){(state.bookings||[]).forEach(b=>b.containers.forEach(c=>{if(c.tramos)return;const st=c.status;c.tramos=[];c.bod=null;
+    ['retiro','bodega','transito','entregado','devuelto'].filter(k=>IDX[st]>=IDX[k]&&(!isImpo(b)||k!=='entregado')).forEach(k=>tramoSync(b,c,k));
+    if(st==='retiro'&&c.rampa){c.tramos[0].ent=(c.t||{}).retiro+HOUR;c.bod={estado:isImpo(b)?'descargando':'cargando',desde:c.tramos[0].ent,motivo:'',hist:[]};}}));state.tramosV=1;}
   // documentos (L4): los bookings de ejemplo ya en operación traen sus documentos; los nuevos quedan pendientes
   if(!state.docsV){(state.bookings||[]).forEach(b=>{b.dchk=b.dchk||{};const at=b.createdAt||Date.now(),mx=Math.max.apply(null,b.containers.map(c=>IDX[c.status]));
     if(isImpo(b)){if(b.aduana&&b.aduana.bl)b.dchk.fac={at:at,by:'cliente'};}
@@ -602,14 +642,16 @@ function tCards(){
        let act='';
        if(isImpo(b)){
          if(c.status==='asignado')act=liberado(b)?'<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="retiro">Retiro lleno</button>':'<span class="cli-badge wait">Esperando liberación</span>';
-         else if(c.status==='retiro')act='<span class="muted" style="font-size:13px">En bodega · descargando</span>';
-         else if(c.status==='bodega')act='<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="transito">Retirar vacío</button>';
-         else if(c.status==='transito')act='<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="devuelto">Vacío devuelto</button>';
+         else if(c.status==='retiro')act=T1(c)&&T1(c).ent?'<span class="muted" style="font-size:13px">En bodega · '+esc(bodLbl(b,(c.bod||{}).estado))+'</span>':'<button class="btn-p btn-green inl" data-act="entBod" data-b="'+b.id+'" data-c="'+c.id+'">Entregado en bodega</button>';
+         else if(c.status==='bodega'&&!T2(c))act='<span class="cli-badge wait">Esperando asignación de chofer</span>';
+         else if(c.status==='bodega')act='<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="transito">Retirado de bodega · vacío</button>';
+         else if(c.status==='transito')act='<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="devuelto">Devuelto en puerto</button>';
          else act='<span class="cli-badge on">Cerrado</span>';}
        else if(c.status==='asignado')act='<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="retiro">Retiro de vacío</button>';
-       else if(c.status==='retiro')act='<span class="muted" style="font-size:13px">Esperando carga en bodega</span>';
-       else if(c.status==='bodega')act='<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="transito">En tránsito</button>';
-       else if(c.status==='transito')act='<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="entregado">Entregado lleno</button>';
+       else if(c.status==='retiro')act=T1(c)&&T1(c).ent?'<span class="muted" style="font-size:13px">En bodega · '+esc(bodLbl(b,(c.bod||{}).estado))+'</span>':'<button class="btn-p btn-green inl" data-act="entBod" data-b="'+b.id+'" data-c="'+c.id+'">Entregado en bodega</button>';
+       else if(c.status==='bodega'&&!T2(c))act='<span class="cli-badge wait">Esperando asignación de chofer</span>';
+       else if(c.status==='bodega')act='<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="transito">Retirado de bodega · lleno</button>';
+       else if(c.status==='transito')act='<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="entregado">Entregado en puerto</button>';
        else if(c.status==='entregado')act='<button class="btn-p btn-navy inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="devuelto">Devuelto</button>';
        else act='<span class="cli-badge on">Cerrado</span>';
        return '<tr><td class="num">'+c.seq+'</td><td class="mono">'+(esc(c.number)||'<span class="muted">—</span>')+'</td><td>'+(c.driver?esc(c.driver)+' · '+esc(c.plate):'<span class="muted">—</span>')+'</td><td>'+statusPill(c.status,c,b)+'</td><td class="num">'+c.proofs.length+'</td><td class="r">'+act+'</td></tr>';}).join('')+'</tbody></table></div>'+
@@ -963,7 +1005,7 @@ function detail(id){
   const isAdmin=OPS(r);
   const body='<div class="sh-h"><div><span class="flbl">'+(r==='cliente'?'Transportista: DP World':'Booking')+'</span><h3 class="mtitle">'+esc(b.ref)+'</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>'+
   '<div class="sh-b"><div class="bk" style="box-shadow:none">'+windows(b)+'<div class="bk-main">'+idRow(b,stagePill(b,r))+cargaHtml(b)+bar(b)+'<div><span class="flbl">Documentos</span>'+docsHtml(b)+'</div></div></div>'+
-  (r!=='transportista'?cargoHtml(b):'')+
+  (r!=='transportista'?cargoHtml(b):'')+tramosHtml(b)+
   '<div class="tw"><table class="t"><thead><tr><th>#</th><th>Contenedor</th><th>Estado</th><th>Chofer</th><th>Placa</th>'+(isAdmin?'<th>Transportista real</th>':'')+'<th>Sello</th><th>Pruebas</th></tr></thead><tbody>'+
   b.containers.map(c=>'<tr><td class="num">'+c.seq+'</td><td class="mono">'+(esc(c.number)||'<span class="muted">Por asignar</span>')+'</td><td>'+(isAdmin?'<select data-act="fix" data-b="'+b.id+'" data-c="'+c.id+'" aria-label="Corregir estado">'+ST.map(s=>'<option value="'+s.k+'"'+(s.k===c.status?' selected':'')+'>'+esc(s.l)+'</option>').join('')+'</select>':(r==='cliente'&&IDX[c.status]<=1?'<span class="cli-badge wait">Programando</span>':statusPill(c.status,c,b)))+'</td>'+
     '<td>'+(c.driver?esc(c.driver)+(r==='cliente'?' <span class="muted" style="font-size:12px">· DP World</span>':''):'<span class="muted">—</span>')+'</td><td>'+(c.plate?esc(c.plate):'<span class="muted">—</span>')+'</td>'+
@@ -1187,16 +1229,16 @@ function sendConfirm(id){
   toast(rg.auto?'Aprobado automáticamente. Ya puedes agendar la hora de retiro.':'Enviado a revisión de DP World: '+(f.motivos[0]||'aprobación automática apagada')+'.',!rg.auto);
 }
 const STEP={
-  retiro:{t:'Retiro de vacío',fields:[['num','Número de contenedor','text',true],['drv','Chofer','text',true],['plt','Camión','text',true]],proof:'EIR retiro'},
-  bodega:{t:'Cargado en bodega',fields:[['seal','Número de sello','text',true],['box','Cajas cargadas','number',true]],proof:'Foto puerta + sello'},
-  transito:{t:'En tránsito',fields:[],proof:null},
-  entregado:{t:'Entregado lleno',fields:[],proof:'EIR entrega lleno'},
+  retiro:{t:'Retirado del puerto · vacío',fields:[['num','Número de contenedor','text',true],['drv','Chofer','text',true],['plt','Camión','text',true]],proof:'EIR retiro'},
+  bodega:{t:'Carga completa',fields:[['seal','Número de sello · opcional, se puede poner al enganchar','text',false],['box','Cajas cargadas','number',true]],proof:'Foto puerta + sello'},
+  transito:{t:'Retirado de bodega · lleno',fields:[],proof:null},
+  entregado:{t:'Entregado en puerto',fields:[],proof:'EIR entrega lleno'},
   devuelto:{t:'Devuelto',fields:[],proof:null}};
 const STEP_I={
-  retiro:{t:'Retiro lleno en puerto',fields:[['num','Número de contenedor','text',true],['drv','Chofer','text',true],['plt','Camión','text',true],['seal','Sello de la naviera','text',true]],proof:'EIR retiro lleno'},
-  bodega:{t:'Descarga en bodega',fields:[['box','Bultos recibidos','number',true],['wms','N.º de recepción en WMS','text',false]],proof:'Foto descarga / novedades'},
-  transito:{t:'Retiro de vacío de bodega',fields:[],proof:null},
-  devuelto:{t:'Vacío devuelto',fields:[],proof:'EIR devolución vacío'}};
+  retiro:{t:'Retirado del puerto · lleno',fields:[['num','Número de contenedor','text',true],['drv','Chofer','text',true],['plt','Camión','text',true],['seal','Sello de la naviera','text',true]],proof:'EIR retiro lleno'},
+  bodega:{t:'Descarga completa',fields:[['box','Bultos recibidos','number',true],['wms','N.º de recepción en WMS','text',false]],proof:'Foto descarga / novedades'},
+  transito:{t:'Retirado de bodega · vacío',fields:[],proof:null},
+  devuelto:{t:'Devuelto en puerto',fields:[],proof:'EIR devolución vacío'}};
 const stepOf=(b,to)=>(isImpo(b)?STEP_I:STEP)[to];
 const NOVEDADES=['Sin novedad','Faltante','Sobrante','Daño en mercancía','Sello no coincide','Contenedor dañado'];
 function advForm(bid,cid,to){
@@ -1216,11 +1258,11 @@ function notifyAdv(b,to,n,cid,num){
   const q=(n===1&&num?num:n+' cont.')+' · '+b.ref;
   if(isImpo(b)){
     if(to==='retiro'){notify([cli(b)],'Retirado del puerto',q+' en camino a bodega',b.id);notify(['bodega'],'Llegada de importación',q+' · '+CN[cid],b.id);}
-    else if(to==='bodega'){const c=b.containers.find(x=>x.number===num)||{},nv=(c.recv||{}).nov;notify([cli(b)],'Descargado en bodega',q+(nv&&nv!=='Sin novedad'?' · novedad: '+nv:''),b.id);notify([cid],'Vacío listo para devolver',q+' · CLP',b.id);}
+    else if(to==='bodega'){const c=b.containers.find(x=>x.number===num)||{},nv=(c.recv||{}).nov;notify([cli(b)],'Descargado en bodega',q+(nv&&nv!=='Sin novedad'?' · novedad: '+nv:''),b.id);notify(['coord'],'Descarga completa',q+' · asigna el chofer del vacío',b.id);}
     else if(to==='devuelto')notify([cli(b)],'Vacío devuelto',q+' · '+b.delLoc,b.id);
     return;}
   if(to==='retiro'){notify([cli(b)],'Vacío retirado',q+' en camino a bodega',b.id);notify(['bodega'],'Contenedor en cola de rampa',q+' · '+CN[cid],b.id);}
-  else if(to==='bodega')notify([cid,cli(b)],'Cargado y sellado',q+(cid?' · listo para retirar lleno':''),b.id);
+  else if(to==='bodega'){notify([cli(b)],'Cargado en bodega',q,b.id);notify(['coord'],'Carga completa',q+' · asigna el chofer del lleno',b.id);}
   else if(to==='transito')notify([cli(b)],'En tránsito al puerto',q,b.id);
   else if(to==='entregado')notify([cli(b)],'Entregado en puerto',q+' · EIR de entrega disponible',b.id);
   else if(to==='devuelto')notify([cli(b)],'Contenedor devuelto',q,b.id);
@@ -1229,6 +1271,7 @@ function doAdv(bid,cid,to){
   const b=B(bid),c=b.containers.find(x=>x.id===cid),st=stepOf(b,to),imp=isImpo(b);
   const g=k=>{const el=document.getElementById('fx-'+k);return el?el.value.trim():'';};
   for(const f of st.fields){if(f[3]&&!g(f[0])){document.getElementById('aErr').textContent='Completa: '+f[1]+'.';return;}}
+  if(to==='transito'&&!T2(c)){document.getElementById('aErr').textContent='Coordinación todavía no asigna el chofer del '+(imp?'vacío':'lleno')+'.';return;}
   if(to==='retiro'&&!liberado(b)){document.getElementById('aErr').textContent='Todavía no está liberado: falta '+ADU.filter(x=>!(b.aduana||{})[x[0]]).map(x=>x[1].toLowerCase()).join(' y ')+'.';return;}
   if(to==='retiro'){const ch=flota().choferes.find(x=>x.id===g('drv')),tr=flota().camiones.find(x=>x.id===g('plt')),mc=choferMotivos(ch,puertoDe(b.pickLoc)),mt=camionMotivos(tr,b.size);
     if(mc.length||mt.length){document.getElementById('aErr').textContent=(mc.length?'El chofer no cumple: '+mc.join(', ')+'. ':'')+(mt.length?'El camión no cumple: '+mt.join(', ')+'.':'');return;}
@@ -1237,7 +1280,7 @@ function doAdv(bid,cid,to){
   else if(to==='bodega'){c.seal=g('seal');c.loaded=parseInt(g('box'),10)||null;log('Bodega selló '+c.number+' en '+c.rampa+' y lo pasó al buffer');c.ramp=null;c.rampa=null;}
   const fi=document.getElementById('fx-file');
   if(st.proof){const file=fi&&fi.files&&fi.files[0];const name=file?file.name:(st.proof.replace(/\W+/g,'_')+'_'+(c.number||c.seq).toString().replace(/\W/g,'')+'.pdf');if(file){FILES.put(b.id+'/'+c.id+'/'+name,file).catch(()=>{});}c.proofs.push({type:st.proof,name:name,by:OWNER[to]});}
-  c.status=to;stamp(c,to);
+  c.status=to;stamp(c,to);tramoSync(b,c,to);
   log((to==='bodega'?'Bodega':CN[c.carrierId])+' marcó '+st.t.toLowerCase()+' · '+b.ref+' #'+c.seq+(c.number?' ('+c.number+')':''));
   notifyAdv(b,to,1,c.carrierId,c.number);
   closeModal();commit();toast((imp?'Listo: '+st.t.toLowerCase()+'. ':st.t+' registrado. ')+(to==='retiro'?'Ya aparece en la cola de rampas de bodega'+(imp?' como ENTRADA.':'.'):'El cliente ya lo ve.'));
@@ -1264,12 +1307,12 @@ const NT=[
  ['t_aprob','Respuesta a tus confirmaciones','Aprobada, rechazada o revertida por DP World.',['transportista'],/^(Confirmación aprobada|Confirmación rechazada|Aprobación revertida)/],
  ['t_asig','Asignaciones y reasignaciones','Contenedores que DP World te asigna o te quita.',['transportista'],/^Contenedores (asignados|reasignados)/],
  ['t_turno','Turnos de rampa','Hora y rampa para tu contenedor en bodega.',['transportista'],/^Turno de rampa/],
- ['t_listo','Listo para retirar en bodega','Contenedor sellado o vacío de importación por devolver.',['transportista'],/^(Cargado y sellado|Vacío listo para devolver)/],
+ ['t_listo','Chofer asignado para el segundo tramo','Coordinación te asigna retirar un contenedor de bodega.',['transportista'],/^Chofer asignado/],
  ['t_cancel','Cancelaciones del cliente','Contenedores que el cliente canceló.',['transportista','coord','admin'],/^Cancelación del cliente/],
  ['b_cita','Citas de retiro','Agendadas o reprogramadas por el transportista.',['bodega'],/^Cita/],
  ['b_cola','Llegadas a la cola de rampa','Vacíos de exportación y llenos de importación.',['bodega'],/^(Contenedor en cola de rampa|Llegada de importación)/],
  ['a_nuevo','Bookings nuevos','Cada booking que crea un cliente.',['admin','coord'],/^(Nuevo booking|Nueva importación)/],
- ['k_conf','Confirmaciones de transportistas','Cuando un transportista confirma y sus contenedores quedan asignados.',['coord'],/^Contenedores confirmados/],['k_doc','Documentos completos','Cuando un booking ya tiene todos sus documentos.',['coord'],/^Documentos completos/],
+ ['k_conf','Confirmaciones de transportistas','Cuando un transportista confirma y sus contenedores quedan asignados.',['coord'],/^Contenedores confirmados/],['k_bod','Bodega: carga o descarga completa','Para asignar el chofer del segundo tramo.',['coord'],/^(Carga|Descarga) completa/],['k_inc','Inconvenientes en bodega','No se puede cargar o descargar, o el sello no coincide.',['coord','admin'],/^Inconveniente en bodega/],['k_doc','Documentos completos','Cuando un booking ya tiene todos sus documentos.',['coord'],/^Documentos completos/],
  ['a_venc','Bookings vencidos sin confirmar','Cuando pasa la hora sin cubrir.',['admin','coord'],/^Booking sin confirmar/],
  ['c_plz','Plazos vencidos de tus bookings','Retiro, entrega, almacenaje o retención vencidos.',['cliente'],/^Alerta · /],
  ['t_plz','Plazos de tus contenedores','Aviso antes del plazo, en riesgo cuando queda poco y vencido: retiro, entrega y devolución.',['transportista'],/^(Aviso|En riesgo|Alerta) · /],
@@ -1556,15 +1599,67 @@ function flCamSave(cid,id){
   closeModal();commit();toast('Camión guardado.');
 }
 /* selects de chofer y camión al marcar el retiro: solo de la flota; el que no cumple sale deshabilitado con el motivo */
-function flSelects(b,c){
-  const port=puertoDe(b.pickLoc),cid=c.carrierId;
+function flSelects(b,c,car,n){
+  n=n||1;const port=portT(b,n),cid=car||c.carrierId,cur=n===2&&T2(c)?T2(c):c;
   const ch=choferesDe(cid).map(x=>[x,choferMotivos(x,port)]).sort((a,z)=>a[1].length-z[1].length);
   const cm=camionesDe(cid).map(x=>[x,camionMotivos(x,b.size)]).sort((a,z)=>a[1].length-z[1].length);
   const opt=(L,cur,lbl)=>{const def=cur&&L.some(y=>y[0].id===cur&&!y[1].length)?cur:((L.find(y=>!y[1].length)||[{}])[0].id||'');
     return '<option value="">Elige '+lbl+'</option>'+L.map(([x,m])=>'<option value="'+x.id+'"'+(m.length?' disabled':'')+(x.id===def?' selected':'')+'>'+esc(x.n||x.placa)+(x.placa?' · '+esc(x.medida):'')+(m.length?' — '+esc(m.join(', ')):'')+'</option>').join('');};
-  return '<label class="f"><span class="flbl">Chofer'+(port?' · acceso a '+esc(PN(port)):'')+'</span><select class="fin" id="fx-drv">'+opt(ch,c.driverId,'chofer')+'</select></label>'+
-    '<label class="f"><span class="flbl">Camión · placa</span><select class="fin mono" id="fx-plt">'+opt(cm,c.truckId,'camión')+'</select></label>'+
+  return '<label class="f"><span class="flbl">Chofer'+(port?' · acceso a '+esc(PN(port)):'')+'</span><select class="fin" id="fx-drv">'+opt(ch,cur.driverId,'chofer')+'</select></label>'+
+    '<label class="f"><span class="flbl">Camión · placa</span><select class="fin mono" id="fx-plt">'+opt(cm,cur.truckId,'camión')+'</select></label>'+
     (!ch.length||!cm.length?'<p class="muted" style="grid-column:1/-1;margin:0;font-size:13px">'+esc(CN[cid]||'El transportista')+' no tiene '+(!ch.length?'choferes':'camiones')+' registrados. Agrégalos en Flota.</p>':'');
+}
+function tramosHtml(b){
+  const r=ui.role,ops=OPS(r),L=LUGAR_L(b),TL=TRAMO_L[tk(b)],h=x=>x?fCorto(x)+' '+hm(x):'';
+  const leg=(c,n)=>{const t=(c.tramos||[])[n-1];if(!t)return '<span class="muted">—</span>';const dp=r==='cliente';
+    return '<span>'+(t.driver?esc(t.driver)+(t.plate?' · '+esc(t.plate):''):'<span class="muted">Sin chofer</span>')+(dp?' <span class="muted" style="font-size:12px">· DP World</span>':ops&&t.carrierId?' <span class="muted" style="font-size:12px">· '+esc(shortCN(t.carrierId))+'</span>':'')+'</span>'+
+      '<span class="muted" style="display:block;font-size:12px">'+(t.ret?esc(TL[n-1][0])+' '+h(t.ret):t.asg?'Asignado '+h(t.asg):'')+(t.ent?' · '+esc(TL[n-1][1])+' '+h(t.ent):'')+'</span>';};
+  const acc=c=>{const lg=lugar(b,c),bd=c.bod||{};
+    if(lg==='rutaBod'&&(r==='transportista'&&c.carrierId===ui.carrier||ops))return '<button class="btn-p btn-green inl" data-act="entBod" data-b="'+b.id+'" data-c="'+c.id+'">Entregado en bodega</button>';
+    if(lg==='bodega'&&(r==='bodega'||ops))return '<span class="row" style="gap:6px"><select class="fin" id="be-'+c.id+'" aria-label="Estado en bodega">'+BOD_E[tk(b)].map(x=>'<option value="'+x[0]+'"'+(x[0]===bd.estado?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select><input class="fin" id="bm-'+c.id+'" placeholder="Motivo (si aplica)" style="max-width:180px"><button class="btn-p btn-navy inl" data-act="bodEst" data-b="'+b.id+'" data-c="'+c.id+'">Guardar estado</button>'+(r==='bodega'?'<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="bodega">'+BOD_FIN[tk(b)]+'</button>':'')+'</span>';
+    if((lg==='listo'||lg==='asig2')&&ops)return '<button class="btn-p btn-'+(lg==='listo'?'green':'navy')+' inl" data-act="asig2" data-b="'+b.id+'" data-c="'+c.id+'">'+(lg==='listo'?'Asignar chofer':'Cambiar chofer')+'</button>';
+    return '';};
+  const st=c=>{const lg=lugar(b,c),bd=c.bod||{};return '<b>'+esc(L[lg])+'</b>'+(lg==='bodega'&&bd.estado?'<span class="muted" style="display:block;font-size:12px">'+esc(bodLbl(b,bd.estado))+' · desde '+h(bd.desde)+(bd.motivo?' · '+esc(bd.motivo):'')+'</span>':'');};
+  const cs=b.containers.filter(c=>IDX[c.status]>=IDX.asignado&&(r!=='transportista'||(c.tramos||[]).some(t=>t&&t.carrierId===ui.carrier)||c.carrierId===ui.carrier));
+  if(!cs.length)return '';
+  return '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Tramos y bodega</h2><span class="psect-cnt">'+cs.length+'</span></div><div class="tw"><table class="t"><thead><tr><th>#</th><th>Contenedor</th><th>Dónde está</th><th>Tramo 1 · puerto → bodega</th><th>Tramo 2 · bodega → puerto</th><th></th></tr></thead><tbody>'+
+    cs.map(c=>'<tr><td class="num">'+c.seq+'</td><td class="mono">'+(esc(c.number)||'<span class="muted">—</span>')+'</td><td>'+st(c)+'</td><td>'+leg(c,1)+'</td><td>'+leg(c,2)+'</td><td class="r">'+acc(c)+'</td></tr>').join('')+'</tbody></table></div></div>';
+}
+function entBod(bid,cid){
+  const b=B(bid),c=b.containers.find(x=>x.id===cid),t=T1(c);if(!t||t.ent||c.status!=='retiro')return;
+  t.ent=Date.now();c.bod={estado:'llego',desde:t.ent,motivo:'',hist:[{e:'llego',at:t.ent,u:ui.user}]};
+  log((ui.role==='transportista'?CN[c.carrierId]:quien())+' marcó entregado en bodega · '+b.ref+' #'+c.seq+(c.number?' ('+c.number+')':''));
+  notify(['bodega'],'Llegó a bodega',(c.number||'#'+c.seq)+' · '+b.ref+' · '+(isImpo(b)?'por descargar':'por cargar'),b.id);
+  commit();toast('Entregado en bodega. Ya aparece en bodega.');
+}
+function bodEst(bid,cid){
+  const b=B(bid),c=b.containers.find(x=>x.id===cid);if(lugar(b,c)!=='bodega')return;
+  const e=document.getElementById('be-'+cid).value,m=document.getElementById('bm-'+cid).value.trim(),x=BOD_E[tk(b)].find(y=>y[0]===e);
+  if(x[2]&&!m){toast('Escribe el motivo de «'+x[1]+'».',true);return;}
+  const now=Date.now();c.bod=c.bod||{hist:[]};Object.assign(c.bod,{estado:e,desde:now,motivo:x[2]?m:''});(c.bod.hist=c.bod.hist||[]).push({e:e,at:now,u:ui.user,m:m});
+  log('Bodega: '+x[1].toLowerCase()+' · '+b.ref+' #'+c.seq+(m?' · '+m:''));
+  if(x[2])notify(['coord','admin'],'Inconveniente en bodega',x[1]+' · '+(c.number||'#'+c.seq)+' · '+b.ref+(m?' · '+m:''),b.id);
+  commit();toast('Estado en bodega: '+x[1]+'.');
+}
+function asig2Form(bid,cid,car){
+  const b=B(bid),c=b.containers.find(x=>x.id===cid),cur=car||(T2(c)&&T2(c).carrierId)||c.carrierId,imp=isImpo(b);
+  openModal('<div class="sh-h"><div><span class="flbl">'+esc(b.ref)+' · '+esc(c.number||'#'+c.seq)+'</span><h3 class="mtitle">Chofer del '+(imp?'vacío':'lleno')+' · tramo 2</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>'+
+   '<div class="sh-b form"><div class="htabs" role="group" aria-label="Transportista">'+ACT().map(k=>'<button type="button" class="htab'+(k.id===cur?' active':'')+'" data-act="asig2" data-b="'+bid+'" data-c="'+cid+'" data-car="'+k.id+'" aria-pressed="'+(k.id===cur)+'">'+esc(k.name)+'</button>').join('')+'</div>'+
+   '<div class="fgrid">'+flSelects(b,c,cur,2)+'</div>'+
+   '<p class="muted" style="margin:0;font-size:13px">Puede ser otro chofer u otra empresa que el del tramo 1'+(T1(c)&&T1(c).driver?' ('+esc(T1(c).driver)+')':'')+'. Recibe el aviso para retirar de bodega.</p><div class="err" id="aErr"></div></div>'+
+   '<div class="sh-f"><button class="btn-p btn-navy inl" data-act="close">Cancelar</button><button class="btn-p btn-green inl" data-act="asig2Do" data-b="'+bid+'" data-c="'+cid+'" data-car="'+cur+'">Asignar</button></div>',true);
+}
+function asig2Do(bid,cid,car){
+  const b=B(bid),c=b.containers.find(x=>x.id===cid),g=k=>document.getElementById(k).value;
+  if(c.status!=='bodega'){closeModal();return;}
+  const ch=flota().choferes.find(x=>x.id===g('fx-drv')&&x.carrierId===car),tr=flota().camiones.find(x=>x.id===g('fx-plt')&&x.carrierId===car);
+  const mc=choferMotivos(ch,portT(b,2)),mt=camionMotivos(tr,b.size);
+  if(mc.length||mt.length){document.getElementById('aErr').textContent=(mc.length?'El chofer no cumple: '+mc.join(', ')+'. ':'')+(mt.length?'El camión no cumple: '+mt.join(', ')+'.':'');return;}
+  c.tramos=c.tramos||[];c.tramos[1]={carrierId:car,driverId:ch.id,truckId:tr.id,driver:ch.n,plate:tr.placa,asg:Date.now(),by:ui.user};
+  c.carrierId=car;c.driverId=ch.id;c.truckId=tr.id;c.driver=ch.n;c.plate=tr.placa;
+  log(quien()+' asignó el chofer del '+(isImpo(b)?'vacío':'lleno')+' · '+b.ref+' #'+c.seq+' · '+ch.n+' · '+tr.placa+' ('+CN[car]+')');
+  notify([car],'Chofer asignado',(c.number||'#'+c.seq)+' · '+b.ref+' · '+ch.n+' retira de bodega',b.id);
+  closeModal();commit();toast('Chofer del tramo 2 asignado.');
 }
 function vConfig(){
   const adm=ui.role==='admin',tab=KINDS[ui.cfgTab]?ui.cfgTab:'clientes';
@@ -2130,9 +2225,11 @@ function semBk(b,cs){
   if(cs===b.containers&&expired(b))return ['bad','Venció sin cubrir'];
   if(noShows().some(x=>x.b.id===b.id&&(cs===b.containers||x.cid===ui.carrier)))return ['bad','Posible no-show'];
   const LM=limites(b,cs),lb=LM.find(m=>m.lv==='bad');if(lb)return ['bad',lb.txt];
+  if(cs===b.containers&&cs.some(c=>lugar(b,c)==='listo'))return ['warn','Listo · asignar chofer'];
   if(cs.some(c=>c.status==='publicado'))return ['warn','Sin cubrir · '+cs.filter(c=>c.status==='publicado').length];
   if(cs.some(c=>c.status==='confirmado'))return ['warn','Por aprobar'];
   if(!liberado(b)&&porRet)return ['warn','Esperando documentos'];
+  const inc=cs.find(c=>lugar(b,c)==='bodega'&&c.bod&&(BOD_E[tk(b)].find(x=>x[0]===c.bod.estado)||[])[2]);if(inc)return ['warn',bodLbl(b,inc.bod.estado)];
   if(cs.some(c=>c.status==='asignado'&&!c.cita)&&b.pickFrom-now<24*HOUR)return ['warn','Sin cita de retiro'];
   const lw=LM.find(m=>m.lv==='warn');if(lw)return ['warn',lw.txt];
   return ['ok','A tiempo'];
@@ -2305,6 +2402,10 @@ document.addEventListener('click',e=>{
    case 'sTog':{const s=state.ships.find(x=>x.id===t.dataset.id),v=t.dataset.v==='si';if(s[t.dataset.k]===v)break;s[t.dataset.k]=v;const fin=s.hitos[s.hitos.length-1];if(!fin.real)fin.l=ffFinal(s)[0];
      log((ui.role==='cliente'?CL(s.clientId).short:'Operaciones FF')+': '+s.docRef+' · '+(t.dataset.k==='transporte'?'transporte interno':'bodega DP World')+' '+(v?'sí':'no'));
      notify(ui.role==='cliente'?['opsff']:[s.clientId],'Cambio en el último tramo',s.docRef+' · '+(t.dataset.k==='transporte'?'Transporte interno con DP World':'Va a bodega DP World')+': '+(v?'sí':'no'));commit();toast('Guardado. '+(t.dataset.k==='transporte'?(v?'DP World coordina el último tramo.':'El cliente usa su propio transporte.'):(v?'La carga va a bodega CLP.':'La carga no entra a bodega.')));break;}
+   case 'entBod':entBod(t.dataset.b,t.dataset.c);break;
+   case 'bodEst':bodEst(t.dataset.b,t.dataset.c);break;
+   case 'asig2':asig2Form(t.dataset.b,t.dataset.c,t.dataset.car);break;
+   case 'asig2Do':asig2Do(t.dataset.b,t.dataset.c,t.dataset.car);break;
    case 'flotaC':ui.flotaC=t.dataset.v;save();render();break;
    case 'flCho':flChoForm(t.dataset.c,t.dataset.id);break;
    case 'flChoSave':flChoSave(t.dataset.c,t.dataset.id);break;
@@ -2406,8 +2507,8 @@ document.addEventListener('click',e=>{
    case 'adv':ov.dataset.detail='';advForm(t.dataset.b,t.dataset.c,t.dataset.to);break;
    case 'load':ov.dataset.detail='';advForm(t.dataset.b,t.dataset.c,'bodega');break;
    case 'doAdv':doAdv(t.dataset.b,t.dataset.c,t.dataset.to);break;
-   case 'bulk':{const b=B(t.dataset.b),to=t.dataset.to;const cs=b.containers.filter(c=>c.carrierId===ui.carrier&&c.status===t.dataset.from);
-     const sp=stepOf(b,to);cs.forEach(c=>{c.status=to;stamp(c,to);if(sp.proof)c.proofs.push({type:sp.proof,name:sp.proof.replace(/\W+/g,'_')+'_'+c.number.replace(/\W/g,'')+'.pdf',by:'transportista'});});
+   case 'bulk':{const b=B(t.dataset.b),to=t.dataset.to;const cs=b.containers.filter(c=>c.carrierId===ui.carrier&&c.status===t.dataset.from&&(to!=='transito'||T2(c)));if(!cs.length){toast('Coordinación todavía no asigna el chofer de esos contenedores.',true);break;}
+     const sp=stepOf(b,to);cs.forEach(c=>{c.status=to;stamp(c,to);tramoSync(b,c,to);if(sp.proof)c.proofs.push({type:sp.proof,name:sp.proof.replace(/\W+/g,'_')+'_'+c.number.replace(/\W/g,'')+'.pdf',by:'transportista'});});
      log(CN[ui.carrier]+' marcó '+cs.length+' cont. de '+b.ref+' como '+lbl(b,to).toLowerCase(),numsDe(cs));notifyAdv(b,to,cs.length,ui.carrier,cs.length===1?cs[0].number:'');commit();toast(cs.length+' contenedores actualizados a «'+lbl(b,to)+'».');break;}
    case 'reset':state=seed();migrate();FILES.clear().catch(()=>{});expSeen=new Set();save();closeModal();render();toast('Demo reiniciada con datos de ejemplo.');break;
   }
@@ -2419,7 +2520,7 @@ document.addEventListener('change',e=>{
   if(a==='autoSet'){const v=parseInt(t.value,10);if(v>=+t.min&&v<=+t.max){state.settings.auto[t.dataset.k]=v;log((PLZ_DEF[t.dataset.k]!==undefined?'Plazos y alertas: ':'Aprobación automática: ')+t.dataset.k+' = '+v);setTimeout(commit,0);}return;}
   if(a==='carrier'){ui.carrier=t.value;save();render();}
   else if(a==='pref'){state.settings.preferred=t.value;log('Proveedor preferido: '+CN[t.value]);commit();}
-  else if(a==='fix'){const b=B(t.dataset.b),c=b.containers.find(x=>x.id===t.dataset.c);const old=c.status;c.status=t.value;stamp(c,t.value);
+  else if(a==='fix'){const b=B(t.dataset.b),c=b.containers.find(x=>x.id===t.dataset.c);const old=c.status;c.status=t.value;stamp(c,t.value);if(IDX[t.value]>IDX[old])ST.slice(IDX[old]+1,IDX[t.value]+1).forEach(x=>{if(!isImpo(b)||x.k!=='entregado')tramoSync(b,c,x.k);});else tramoTrim(b,c);
     if(IDX[t.value]===0){c.carrierId=null;c.confId=null;}
     if(IDX[t.value]>=IDX.retiro&&!c.number){c.number=cnum(b.naviera);}
     if(IDX[t.value]>=IDX.asignado&&!c.carrierId){c.carrierId=b.directTo||state.settings.preferred;}

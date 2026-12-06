@@ -29,6 +29,9 @@ module.exports={nombre:'Ciclo de exportación',async run({browser,ok,L}){
   let c=await paso('retiro');ok(c.status==='retiro'&&c.number&&c.driver&&c.plate&&c.ramp==='ESPERA_RAMPA','retiro: número, chofer, placa y cola de rampa');
   ok(c.proofs.some(x=>/EIR/.test(x.type)),'retiro: EIR registrado');
   c=await paso('bodega');ok(c.status==='bodega'&&!!c.seal,'bodega: cargado y sellado');
+  await L.salir(p);await L.login(p,'coordina');await L.act(p,'asig2',{b:b.id,c:c0,car:'c1'});await L.act(p,'asig2Do',{b:b.id,c:c0,car:'c1'});
+  ok(!!(await L.st(p)).bookings.find(x=>x.id===b.id).containers.find(x=>x.id===c0).tramos[1],'coordinación asigna el chofer del tramo 2');
+  await L.salir(p);await L.login(p,'costa');
   c=await paso('transito');ok(c.status==='transito','en tránsito');
   c=await paso('entregado');ok(c.status==='entregado'&&c.proofs.length>=2,'entregado lleno con prueba');
   c=await paso('devuelto');ok(c.status==='devuelto','devuelto');
