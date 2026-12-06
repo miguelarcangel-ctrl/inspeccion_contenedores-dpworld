@@ -25,7 +25,8 @@ async function act(p,a,data={}){
   await p.waitForTimeout(200);
 }
 async function sec(p,k){await act(p,'sec',{k});}
-const leer=p=>p.evaluate(K=>JSON.parse(localStorage.getItem(K)||'null'),KEY);
+/* el estado se guarda compacto (ids en lugar de copias, sin vacíos): se lee completo con el mismo formato de la app */
+const leer=p=>p.evaluate(K=>{const r=JSON.parse(localStorage.getItem(K)||'null');if(r&&r.state&&window.DPB_formato)r.state=window.DPB_formato.unpack(r.state);return r;},KEY);
 const st=async p=>((await leer(p))||{}).state;
 /* modifica el estado guardado con una función (texto) y recarga; fn(state,ui,ARG,HOUR,DAY) */
 async function mod(p,fn,arg){
