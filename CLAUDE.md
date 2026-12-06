@@ -5,3 +5,6 @@ Las piezas que se repiten dentro de las apps (tutorial de arranque por perfil, n
 
 ## Publicar cambios
 El dueño del repo autoriza de forma permanente, en cualquier sesión: al terminar un cambio, subirlo a una rama, abrir el pull request a `main` y fusionarlo sin pedir confirmación, siempre que las pruebas y el despliegue de vista previa de Vercel estén en verde. Si algo falla, se arregla antes de fusionar; si no se puede, se avisa sin fusionar.
+
+## Pruebas
+Las pruebas de DP Bridge viven en `last-mile/tests/` (ver su README). Antes de abrir o fusionar un PR que toque `last-mile/prototype/`, correr `node last-mile/tests/run_tests.js` y dejarlo en verde; cada función nueva suma su grupo de pruebas.

@@ -1,0 +1,27 @@
+# Pruebas de DP Bridge (Last Mile)
+
+Pruebas de extremo a extremo con Playwright sobre `last-mile/prototype/index.html`. Viven en el repo para que no se pierdan al cambiar de equipo.
+
+```bash
+node last-mile/tests/run_tests.js              # todas
+node last-mile/tests/run_tests.js 03           # solo los grupos cuyo archivo contiene "03"
+DPB_BASE=https://dp-bridge.vercel.app/ node last-mile/tests/run_tests.js   # contra producción
+```
+
+Si `require('playwright')` no se encuentra, usar `NODE_PATH=/opt/node22/lib/node_modules`.
+
+| Grupo | Qué comprueba |
+| --- | --- |
+| 01 Recorrido por perfil | Cada perfil, en PC y celular: menú esperado, todas sus secciones sin errores, salir y contraseña mala |
+| 02 Tablero con semáforo | Las cajas Alertas / En riesgo / Todo bien suman las tarjetas, filtran y se restablecen; vista lista y `?lista` |
+| 03 Ciclo de exportación | Crear (y validar), confirmar, aprobar si hace falta, cita, retiro, bodega, tránsito, entrega y devolución |
+| 04 Ciclo de importación | Sin BL y levante no hay retiro; el cliente los marca; retiro lleno, descarga y devolución del vacío |
+| 05 Cotización → embarque → Last Mile | Aceptar crea el embarque "Por reservar"; confirmar la reserva crea la exportación |
+| 06 Plazos y alertas | Aviso, en riesgo y alerta según la hora, sin repetir; almacenaje corriendo; detalle, tablero y calendario |
+| 07 Configuración y usuarios | Alta, ingreso, baja que bloquea, siempre un admin; solo el admin administra |
+| 08 Notificaciones por perfil | Interruptores por perfil, apagar y encender uno o todos |
+| 09 Bitácora, calendario y reportes | Filtros, vistas de semana y día, indicadores y períodos |
+| 10 Rampas, reasignar y cancelar | Rampa, avance y sello; reasignación con incidencia; cancelación del cliente |
+| 11 WhatsApp y Uso de la app | Contactos por área; espacio, adopción, calidad y filtro de días |
+
+Cómo están hechas: el script de la app vive dentro de una IIFE, así que las pruebas actúan como un usuario (botones con `data-act`, campos del formulario) y leen o preparan datos en `localStorage` (`lib.js`: `act`, `st`, `mod`). Cada tarea nueva del plan agrega su grupo aquí y todo debe quedar en verde antes de fusionar.
