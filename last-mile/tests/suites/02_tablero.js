@@ -2,8 +2,8 @@
 module.exports={nombre:'Tablero con semáforo',async run({browser,ok,L}){
   for(const u of ['admin','cernac','costa']){
     const p=await L.abrir(browser);await L.login(p,u);
-    ok(await L.cuantos(p,'.kb-box')===3,u+': 3 cajas de estado');
-    const n=await p.evaluate(()=>[...document.querySelectorAll('.kb-box b')].map(x=>+x.textContent));
+    ok(await L.cuantos(p,'.kb-box:not(.docs)')===3,u+': 3 cajas de estado');
+    const n=await p.evaluate(()=>[...document.querySelectorAll('.kb-box:not(.docs) b')].map(x=>+x.textContent));
     const tot=await L.cuantos(p,'.kb-card');
     ok(n.reduce((a,b)=>a+b,0)===tot,u+': las cajas suman las tarjetas ('+n.join('+')+' = '+tot+')');
     const i=n.findIndex(x=>x>0);

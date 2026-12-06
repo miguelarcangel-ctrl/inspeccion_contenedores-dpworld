@@ -981,6 +981,7 @@ main.lm-main{padding-block:18px 56px}
 .lm .kb-box{display:flex;align-items:baseline;gap:8px;min-width:150px;flex:0 1 auto;padding:10px 16px;border-radius:var(--r);background:var(--card);border:1px solid var(--b1);border-left:5px solid var(--k);color:var(--t);font:inherit;cursor:pointer;text-align:left;transition:opacity .15s,box-shadow .15s}
 .lm .kb-box b{font-size:24px;line-height:1;color:var(--k)}.lm .kb-box span{font-weight:600}
 .lm .kb-box.bad{--k:var(--red)}.lm .kb-box.warn{--k:var(--amber)}.lm .kb-box.ok{--k:var(--green)}
+.lm .kb-box.docs{--k:var(--indigo)}
 .lm .kb-box.on{box-shadow:0 0 0 2px var(--k);background:color-mix(in srgb,var(--k) 10%,var(--card))}
 .lm .kb-box.dim{opacity:.45}
 .lm .kb-box:focus-visible,.lm .kb-card:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
