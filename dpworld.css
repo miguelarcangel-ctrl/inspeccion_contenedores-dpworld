@@ -863,6 +863,30 @@ main.lm-main{padding-block:18px 56px}
 .lm .wa-a{flex:1;text-align:center;padding:6px 8px;border-radius:8px;border:1px solid #cfe9d9;background:#f2fbf5;color:#075E54;font:700 12px 'Barlow Condensed',sans-serif;letter-spacing:.5px;text-transform:uppercase;text-decoration:none}
 .lm .wa-a:hover,.lm .wa-a:focus-visible{background:#25D366;border-color:#25D366;color:#fff;outline:none}
 .lm .wa-note{padding:10px 14px;border-top:1px solid #eef0f4;background:#fafafa;font-size:11.5px;color:#64748B;line-height:1.4}
+.lm .wa-menu{max-height:min(70vh,560px);overflow-y:auto}
+.lm .wa-h2{background:#0b4a43;font-size:12.5px;padding:9px 14px}
+/* L10 · grupo Ayuda del menú, centro de avisos y tutorial por perfil */
+.lm .drawer-lbl{display:block;padding:8px 16px 2px;font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--t3)}
+.lm .nt.av{margin-bottom:4px}
+.lm .av-i{display:grid;gap:2px;width:100%;text-align:left;padding:9px 10px;border:0;border-top:1px solid var(--b1);background:transparent;color:var(--t);font:inherit;cursor:pointer}
+.lm .av-i:hover{background:var(--b0)}
+.lm .av-i b{font-size:14px}
+.lm .av-i span{font-size:13px;color:var(--t2)}
+.lm .av-i small{font-size:12px;color:var(--t3)}
+.lm .av-i.new{border-left:3px solid var(--green);padding-left:8px}
+.lm .av-none{margin:6px 0 0;font-size:13px}
+.tour{position:fixed;inset:0;z-index:2000}
+.tour[hidden]{display:none}
+.tour-hole{position:fixed;border-radius:10px;box-shadow:0 0 0 9999px rgba(8,6,30,.62);transition:all .25s ease;pointer-events:none;outline:2px solid #00C389;outline-offset:3px}
+.tour-hole.sin{width:0;height:0;left:50%;top:40%;outline:none}
+.tour-card{position:fixed;width:min(360px,calc(100vw - 24px));background:var(--card);color:var(--t);border:1px solid var(--b1);border-radius:14px;padding:16px 16px 12px;box-shadow:0 18px 50px rgba(0,0,0,.4);transition:top .25s ease,left .25s ease}
+.tour-paso{font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--green)}
+.tour-card h3{font:800 1.25rem 'Barlow Condensed',sans-serif;letter-spacing:.3px;margin:4px 0 6px;text-transform:uppercase;color:var(--primary)}
+.lm:not(.theme-light) .tour-card h3{color:#fff}
+.tour-card p{font-size:.9rem;line-height:1.5;color:var(--t2);margin:0}
+.tour-nav{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}.tour-nav .tour-saltar{margin-right:auto}
+.tour-puntos{display:flex;gap:4px;margin-top:12px;flex-wrap:wrap}.tour-puntos i{width:6px;height:6px;border-radius:50%;background:var(--b2)}.tour-puntos i.on{background:#00C389}
+@media (prefers-reduced-motion:reduce){.tour-hole,.tour-card{transition:none}}
 
 /* importación */
 .lm .tag.tipo{font-size:10.5px;padding:1px 7px;letter-spacing:1px}
