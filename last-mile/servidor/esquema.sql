@@ -425,14 +425,14 @@ end $$;
 
 create or replace function public.lm_login(p_key text, p_u text, p_pass text) returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare u public.lm_usuarios;
+declare us public.lm_usuarios;
 begin
   perform public.lm_key_ok(p_key);
-  select * into u from public.lm_usuarios where key=p_key and u=lower(trim(p_u)) and activo;
-  if u.u is null or u.pass_hash is null or u.pass_hash <> extensions.crypt(coalesce(p_pass,''), u.pass_hash) then
+  select * into us from public.lm_usuarios x where x.key=p_key and x.u=lower(trim(p_u)) and x.activo;
+  if us.u is null or us.pass_hash is null or us.pass_hash <> extensions.crypt(coalesce(p_pass,''), us.pass_hash) then
     perform pg_sleep(0.5); raise exception 'CREDENCIALES' using errcode='28000';
   end if;
-  return public.lm_sesion_nueva(p_key, u.u, u.rol, u.carrier, u.client);
+  return public.lm_sesion_nueva(p_key, us.u, us.rol, us.carrier, us.client);
 end $$;
 
 create or replace function public.lm_login_chofer(p_key text, p_ced text) returns jsonb
