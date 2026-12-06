@@ -177,7 +177,7 @@ const ago=t=>{const m=Math.round((Date.now()-t)/MIN);if(m<1)return'ahora';if(m<6
 const cnum=nav=>(PREFIX[nav]||'TCKU')+' '+String(100000+rnd(899999))+'-'+rnd(10);
 const plate=()=>'AK'+(1000+rnd(8999));
 
-let state, ui={auth:false,user:'',role:'cliente',carrier:'c1',sec:'main',open:{},rp:'90',calW:0,secOpen:{}};
+let state, ui={auth:false,user:'',role:'cliente',carrier:'c1',sec:'main',open:{},rp:'30',ix:'res',calW:0,secOpen:{}};
 
 /* sesión: cada usuario activa solo las vistas de su rol */
 const USERS0=[{u:'cernac',role:'cliente',client:'k1',n:'Logística CERNAC'},{u:'bodega',role:'bodega',n:'Bodega CLP'},{u:'costa',role:'transportista',carrier:'c1',n:'Despacho Costa'},{u:'istmo',role:'transportista',carrier:'c2',n:'Despacho Istmo'},{u:'caribe',role:'transportista',carrier:'c3',n:'Despacho Caribe'},{u:'admin',role:'admin',n:'DP World · Admin'},{u:'coordina',role:'coord',carrier:'c1',n:'Coordinación de transporte'},{u:'ventas',role:'ventas',n:'Ventas FF'},{u:'opsff',role:'opsff',n:'Operaciones FF'}];
@@ -220,7 +220,7 @@ function migrate(){
   if(ui.auth&&ui.role==='cliente'&&!ui.client)ui.client=(USERS[ui.user]||{}).client||'k1';
 }
 function syncRef(){CARRIERS=state.carriers;CN=Object.fromEntries(CARRIERS.map(c=>[c.id,c.name]));USERS=Object.fromEntries(state.users.map(x=>[x.u,x]));}
-const SECTIONS={chofer:[['main','Mis viajes']],bodegaop:[['main','Hoy en bodega']],cliente:[['main','Bookings Last Mile'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['config','Configuración']],ventas:[['cotiz','Cotizaciones'],['emb','Embarques'],['config','Configuración']],opsff:[['emb','Embarques'],['cotiz','Cotizaciones'],['bit','Bitácora'],['config','Configuración']],transportista:[['main','Bookings Last Mile'],['cal','Calendario'],['flota','Mi flota'],['config','Configuración']],coord:[['vivo','En vivo'],['main','Panel'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']],bodega:[['main','Bookings Last Mile'],['cal','Calendario'],['rampas','Rampas'],['emb','Llegadas internacionales'],['bit','Bitácora'],['config','Configuración']],admin:[['main','Panel'],['vivo','En vivo'],['cotiz','Cotizaciones'],['emb','Embarques'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']]};
+const SECTIONS={chofer:[['main','Mis viajes']],bodegaop:[['main','Hoy en bodega']],cliente:[['main','Bookings Last Mile'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['config','Configuración']],ventas:[['cotiz','Cotizaciones'],['emb','Embarques'],['config','Configuración']],opsff:[['emb','Embarques'],['cotiz','Cotizaciones'],['bit','Bitácora'],['config','Configuración']],transportista:[['main','Bookings Last Mile'],['cal','Calendario'],['flota','Mi flota'],['config','Configuración']],coord:[['vivo','En vivo'],['main','Panel'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Indicadores'],['bit','Bitácora'],['config','Configuración']],bodega:[['main','Bookings Last Mile'],['cal','Calendario'],['rampas','Rampas'],['emb','Llegadas internacionales'],['bit','Bitácora'],['config','Configuración']],admin:[['main','Panel'],['vivo','En vivo'],['cotiz','Cotizaciones'],['emb','Embarques'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Indicadores'],['bit','Bitácora'],['config','Configuración']]};
 
 /* Módulos activos: Last Mile siempre; Freight Forwarding (cotizaciones y embarques) se puede apagar en Configuración */
 const FF_SECS=['cotiz','emb'],FF_ROLES=['ventas','opsff'],FF_NT=['c_cot','c_eta','c_emb','c_tramo','f_sol','f_resp','f_dec','f_acc'];
@@ -894,37 +894,90 @@ function turnoSave(bid,cid){
   if(t+dur*HOUR>b.delTo-3*HOUR)toast('Atención: el turno termina cerca del cierre de la entrega ('+fmt(b.delTo)+').',true);
 }
 
-/* ===== REPORTES (admin) ===== */
-const METAS={conf:95,ret:98,ent:100,prf:100};
-const PERIODOS=[['30','30 días'],['90','90 días'],['mes','Este mes'],['todo','Todo']];
+/* ===== INDICADORES (L11) =====
+   Un solo indicador por concepto, con su definición en una línea; pestañas, filtro de fechas y catálogo de reportes.
+   El período se cuenta por el inicio de la ventana de retiro de cada booking. Nada de esto se guarda: se calcula. */
+const IND={
+ carga:{t:'Booking cargado a tiempo',d:'Minutos desde que llega el correo del cliente hasta que el booking queda cargado. A tiempo: 60 min o menos.',meta:95},
+ asg:{t:'Chofer asignado a tiempo',d:'Minutos desde el booking cargado (tramo 1) o la carga o descarga completa (tramo 2) hasta tener chofer. A tiempo: 30 min o menos.',meta:95},
+ doc:{t:'Documentos a tiempo',d:'Bookings con todos sus documentos antes de su límite: el retiro en importación, la entrega en exportación.',meta:95},
+ ret:{t:'Retiro en ventana · tramo 1',d:'Retiro en el puerto hasta el fin de la ventana de retiro.',meta:98},
+ ent:{t:'Entrega en ventana · tramo 2',d:'Entrega del lleno en el puerto (exportación) o devolución del vacío (importación) hasta su límite.',meta:100},
+ bod:{t:'Tiempo en bodega',d:'Horas promedio desde «Entregado en bodega» hasta la carga o descarga completa.'},
+ lis:{t:'Listo sin salir ≤ 4 h',d:'Contenedores que salen de la bodega 4 horas o menos después de la carga o descarga completa.',meta:95},
+ plz:{t:'Plazos vencidos',d:'Alertas de plazo vencido por responsable: transportista, bodega o documentos. Meta: ninguna.'},
+ cost:{t:'Costo evitable',d:'Días de almacenaje en puerto y de retención corridos después del tiempo libre (importación). Meta: 0 días.'},
+ cal:{t:'Calidad del registro',d:'Contenedores retirados con número, chofer, placa, EIR y, en exportación, sello.',meta:95},
+ prf:{t:'Pruebas completas',d:'Contenedores terminados con sus 3 pruebas: EIR de retiro, foto o sello y EIR de entrega.',meta:100},
+ inc:{t:'Incidencias por cada 100 contenedores',d:'Inconvenientes de choferes y de bodega, más incidencias de transportistas, DP World y cancelaciones, por cada 100 contenedores.'}};
+const METAS={ret:98,ent:100,prf:100};
+const PERIODOS=[['hoy','Hoy'],['7','7 días'],['30','30 días'],['mes','Este mes'],['rango','Rango']];
+const IX_TABS=[['res','Resumen'],['coord','Coordinación'],['tramos','Tramos y choferes'],['bod','Bodega'],['plz','Plazos y costo'],['cal','Calidad del registro'],['rep','Reportes']];
 const PROOFS_REQ=['EIR retiro','Foto puerta + sello','EIR entrega lleno'];
 const PROOFS_REQ_I=['EIR retiro lleno','Foto descarga / novedades','EIR devolución vacío'];
 const pct=(n,d)=>d?Math.round(n/d*1000)/10:null;
 const teu=b=>b.size.indexOf('20')===0?1:2;
-function periodo(){
+const dia0=t=>{const d=new Date(t-5*HOUR);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())+5*HOUR;};
+const mesR=k=>{const d=new Date(Date.now()-5*HOUR),y=d.getUTCFullYear(),m=d.getUTCMonth()-(k||0);return [Date.UTC(y,m,1)+5*HOUR,Date.UTC(y,m+1,1)+5*HOUR];};
+const mesL=k=>new Date(mesR(k)[0]+DAY).toLocaleDateString('es-PA',{timeZone:'America/Panama',month:'long',year:'numeric'});
+/* [desde, hasta) del filtro de fechas */
+function rango(){
   const now=Date.now();
-  if(ui.rp==='30')return now-30*DAY; if(ui.rp==='90')return now-90*DAY;
-  if(ui.rp==='mes'){const d=new Date(now-5*HOUR);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)+5*HOUR;}
-  return -Infinity;
+  if(ui.rp==='hoy')return [dia0(now),dia0(now)+DAY];
+  if(ui.rp==='7')return [now-7*DAY,Infinity];
+  if(ui.rp==='mes')return [mesR(0)[0],Infinity];
+  if(ui.rp==='rango'){const a=ui.rpDe?new Date(ui.rpDe+'T00:00:00-05:00').getTime():-Infinity,z=ui.rpA?new Date(ui.rpA+'T00:00:00-05:00').getTime()+DAY:Infinity;return [a,z];}
+  return [now-30*DAY,Infinity];
 }
-function rpRows(fromOverride){
-  // una fila por contenedor del período (por inicio de la ventana de retiro), con sus mediciones
-  const from=fromOverride!==undefined?fromOverride:periodo(),now=Date.now(),out=[];
-  state.bookings.concat(state.hist||[]).forEach(b=>{if(b.pickFrom<from)return;b.containers.forEach(c=>{
-    const t=c.t||{},types=c.proofs.map(p=>p.type),i=IDX[c.status],imp=isImpo(b),fin=imp?t.devuelto:t.entregado,req=imp?PROOFS_REQ_I:PROOFS_REQ;
-    const confMin=t.confirmado&&t.publicado?(t.confirmado-t.publicado)/MIN:null;
-    out.push({b:b,c:c,t:t,
-      conf:{ev:!!(t.confirmado||t.asignado||(t.publicado&&now-t.publicado>HOUR)),ok:confMin!==null&&confMin<=60,min:confMin},
-      ret:{ev:!!(t.retiro||now>b.pickTo),ok:!!(t.retiro&&t.retiro<=b.pickTo)},
+function periodo(){return rango()[0];}
+const perTxt=()=>ui.rp==='rango'?'Del '+(ui.rpDe||'inicio')+' al '+(ui.rpA||'hoy'):(PERIODOS.find(p=>p[0]===ui.rp)||[])[1];
+const bksEn=r=>state.bookings.concat(state.hist||[]).filter(b=>b.pickFrom>=r[0]&&b.pickFrom<r[1]);
+const docAt=v=>v&&typeof v==='object'&&v.at?v.at:null;
+/* una fila por contenedor, con sus mediciones {ev: se puede medir, ok: cumple} */
+function rpRows(r){
+  r=r===undefined?rango():typeof r==='number'?[r,Infinity]:r;const now=Date.now(),out=[];
+  bksEn(r).forEach(b=>{const imp=isImpo(b),pub=b.publishedAt||b.createdAt;b.containers.forEach(c=>{
+    const t=c.t||{},types=(c.proofs||[]).map(p=>p.type),i=IDX[c.status],fin=imp?t.devuelto:t.entregado,req=imp?PROOFS_REQ_I:PROOFS_REQ,t1=T1(c)||{},t2=T2(c)||{};
+    const ret=t1.ret||t.retiro,llego=t1.ent,lista=t.bodega,sale=t2.ret||t.transito;
+    const dias=(lim,hecho,pend)=>hecho?Math.max(0,Math.ceil((hecho-lim)/DAY)):pend&&now>lim?Math.ceil((now-lim)/DAY):0;
+    const hist=(c.bod||{}).hist||[],esp={};hist.forEach((h,k)=>{const x=(BOD_E[tk(b)]||[]).find(y=>y[0]===h.e);if(!x||!x[2])return;const z=(hist[k+1]||{}).at||(lugar(b,c)==='bodega'?now:h.at);esp[x[1]]=(esp[x[1]]||0)+Math.max(0,z-h.at);});
+    out.push({b:b,c:c,t:t,ret_at:ret,fin:fin,
+      ret:{ev:!!(ret||now>b.pickTo),ok:!!(ret&&ret<=b.pickTo)},
       ent:{ev:!!(fin||now>b.delTo),ok:!!(fin&&fin<=b.delTo)},
-      prf:{ev:imp?c.status==='devuelto':i>=IDX.entregado,ok:req.every(x=>types.indexOf(x)>=0),n:req.filter(x=>types.indexOf(x)>=0).length}});
+      prf:{ev:imp?c.status==='devuelto':i>=IDX.entregado,ok:req.every(x=>types.indexOf(x)>=0),n:req.filter(x=>types.indexOf(x)>=0).length},
+      asg1:{ev:!!(t1.asg&&pub&&t1.asg>=pub),ok:!!(t1.asg&&pub&&t1.asg-pub<=30*MIN),min:t1.asg&&pub?(t1.asg-pub)/MIN:null},
+      asg2:{ev:!!(lista&&(t2.asg||now-lista>30*MIN)),ok:!!(lista&&t2.asg&&t2.asg-lista<=30*MIN),min:lista&&t2.asg?Math.max(0,(t2.asg-lista)/MIN):null},
+      bod:{ev:!!(llego&&lista&&lista>=llego),h:llego&&lista?(lista-llego)/HOUR:null},
+      lis:{ev:!!(lista&&(sale||now-lista>4*HOUR)),ok:!!(lista&&sale&&sale-lista<=4*HOUR),h:lista&&sale?(sale-lista)/HOUR:null},
+      cal:{ev:i>=IDX.retiro,ok:!!(c.number&&c.driver&&c.plate&&types.some(x=>/EIR/.test(x))&&(imp||i<IDX.transito||c.seal))},
+      alm:imp?dias(b.pickTo,ret,i<IDX.retiro):0,rtn:imp?dias(b.delTo,fin,i<IDX.devuelto):0,
+      incs:(c.incs||[]).map(x=>x.m).concat(hist.filter(h=>{const x=(BOD_E[tk(b)]||[]).find(y=>y[0]===h.e);return x&&x[2];}).map(h=>'Bodega: '+bodLbl(b,h.e))),esp:esp});
   });});
   return out;
 }
-function kpi(rows,k){const ev=rows.filter(x=>x[k].ev);return {n:ev.filter(x=>x[k].ok).length,d:ev.length,v:pct(ev.filter(x=>x[k].ok).length,ev.length)};}
+function kpi(rows,k){const L=[].concat(k).flatMap(q=>rows.map(x=>x[q])).filter(m=>m&&m.ev);const n=L.filter(m=>m.ok).length;return {n:n,d:L.length,v:pct(n,L.length)};}
+function bkInd(r){
+  // por booking: cargado a tiempo (desde el correo) y documentos a tiempo; plazos vencidos por responsable
+  const now=Date.now();return bksEn(r).map(b=>{const imp=isImpo(b),mail=(b.carga||{}).mailAt,cargado=b.createdAt||b.publishedAt;
+    const ats=docL(b).map(x=>docRec(b,x[0])),comp=ats.every(Boolean),cuando=comp?Math.max(...ats.map(v=>docAt(v)||cargado||0)):null,lim=imp?b.pickTo:b.delFrom;
+    return {b:b,carga:{ev:!!(mail&&cargado),ok:!!(mail&&cargado&&cargado-mail<=60*MIN),min:mail&&cargado?Math.max(0,(cargado-mail)/MIN):null},
+      doc:{ev:comp||now>lim,ok:comp&&cuando<=lim,at:cuando,lim:lim},venc:Object.keys(b.venc||{})};});
+}
+function plzResp(bk){
+  const o={};bk.forEach(x=>x.venc.forEach(k=>{const def=limites(x.b).find(m=>m.k===k);if(!def)return;
+    const tr=c=>(k==='ret'?T1(c):(T2(c)||T1(c)))||{},who=def.own==='bodega'?['Bodega']:def.own==='doc'?['Documentos (cliente y coordinación)']:[...new Set(x.b.containers.map(c=>CN[tr(c).carrierId||c.carrierId]).filter(Boolean))];
+    (who.length?who:['Transportista sin asignar']).forEach(w=>o[w]=(o[w]||0)+1);}));
+  return o;
+}
+function incTot(rows,r){
+  const inc=(state.incid||[]).filter(x=>x.at>=r[0]&&x.at<r[1]),O={t:'Avisado por el transportista',dp:'Detectado por DP World',c:'Cancelado por el cliente'},m={};
+  rows.forEach(x=>x.incs.forEach(k=>m[k]=(m[k]||0)+1));inc.forEach(x=>{const k=O[x.origen||x.type]||'Otra incidencia';m[k]=(m[k]||0)+x.n;});
+  const n=Object.values(m).reduce((s,v)=>s+v,0);return {n:n,v:rows.length?Math.round(n/rows.length*1000)/10:null,by:m};
+}
 function nivel(v,meta){return v===null?'na':v>=meta?'ok':v>=meta-5?'warn':'crit';}
 const NIVEL={ok:['on','','Cumple'],warn:['wait','','Bajo meta'],crit:['off','','Crítico'],na:['mute','','Sin datos']};
 const fmtPct=v=>v===null?'—':(Math.round(v*10)/10).toLocaleString('es-PA')+' %';
+const fmtN=(v,d)=>v===null||v===undefined||isNaN(v)?'—':(Math.round(v*10)/10).toLocaleString('es-PA')+(d||'');
 function celda(v,meta,n){const lv=NIVEL[nivel(v,meta)];return '<span class="rk '+lv[0]+'" title="'+lv[2]+'"><i aria-hidden="true">'+lv[1]+'</i>'+fmtPct(v)+(n!==undefined?'<small>'+n+'</small>':'')+'</span>';}
 function barsSvg(data){
   // barras verticales, una serie: contenedores por semana (tooltip por barra)
@@ -940,77 +993,147 @@ function barsSvg(data){
       ((data.length<=12||i%2===last%2)?'<text x="'+(x+w/2)+'" y="'+(H-8)+'" class="ax" text-anchor="middle">'+d.l+'</text>':'');});
   return '<svg class="rp-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Contenedores por semana">'+g+'<line x1="'+pl+'" x2="'+W+'" y1="'+(H-pb)+'" y2="'+(H-pb)+'" class="base"/></svg>';
 }
-function hbars(title,map){
-  const e=Object.entries(map).sort((x,y)=>y[1]-x[1]),max=Math.max(1,...e.map(x=>x[1]));
-  return '<div class="rpt-sec"><div class="rpt-sec-title">'+title+'</div>'+(e.length?e.map(x=>'<div class="rpt-bar-row" data-tip="'+esc(x[0]+': '+x[1]+' contenedores')+'"><div class="rpt-bar-lbl" title="'+esc(x[0])+'">'+esc(x[0])+'</div><div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:'+(x[1]/max*100)+'%"></div></div><div class="rpt-bar-val">'+x[1]+'</div></div>').join(''):'<div class="muted">Sin datos</div>')+'</div>';
+function hbars(title,map,unit){
+  const e=Object.entries(map).sort((x,y)=>y[1]-x[1]),max=Math.max(1,...e.map(x=>x[1]));unit=unit||' contenedores';
+  return '<div class="rpt-sec"><div class="rpt-sec-title">'+title+'</div>'+(e.length?e.map(x=>'<div class="rpt-bar-row" data-tip="'+esc(x[0]+': '+fmtN(x[1])+unit)+'"><div class="rpt-bar-lbl" title="'+esc(x[0])+'">'+esc(x[0])+'</div><div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:'+(x[1]/max*100)+'%"></div></div><div class="rpt-bar-val">'+fmtN(x[1])+'</div></div>').join(''):'<div class="muted">Sin datos</div>')+'</div>';
 }
 function carStats(rows){
   const from=periodo(),bks=state.bookings.concat(state.hist||[]).filter(b=>b.pickFrom>=from);
-  return CARRIERS.map(cr=>{const rs=rows.filter(x=>x.c.carrierId===cr.id);
-    const dec=bks.reduce((n,b)=>n+(b.declines||[]).filter(d=>d.carrierId===cr.id).length,0)
-      +state.confs.filter(f=>f.carrierId===cr.id&&f.status==='rechazada'&&B(f.bookingId)&&B(f.bookingId).pickFrom>=from).length;
-    return {cr:cr,n:rs.length,teu:rs.reduce((s,x)=>s+teu(x.b),0),conf:kpi(rs,'conf'),ret:kpi(rs,'ret'),ent:kpi(rs,'ent'),prf:kpi(rs,'prf'),dec:dec,forz:rs.filter(x=>x.t.asignado&&!x.t.confirmado).length};});
+  const ids=CARRIERS.map(c=>c.id),L=CARRIERS.map(cr=>({cr:cr,rs:rows.filter(x=>x.c.carrierId===cr.id)}));
+  const sin=rows.filter(x=>ids.indexOf(x.c.carrierId)<0);if(sin.length)L.push({cr:{id:'',name:'Sin transportista'},rs:sin});
+  return L.map(o=>{const rs=o.rs,cr=o.cr;
+    const dec=cr.id?bks.reduce((n,b)=>n+(b.declines||[]).filter(d=>d.carrierId===cr.id).length,0)+state.confs.filter(f=>f.carrierId===cr.id&&f.status==='rechazada'&&B(f.bookingId)&&B(f.bookingId).pickFrom>=from).length:0;
+    return {cr:cr,n:rs.length,teu:rs.reduce((s,x)=>s+teu(x.b),0),ret:kpi(rs,'ret'),ent:kpi(rs,'ent'),prf:kpi(rs,'prf'),cal:kpi(rs,'cal'),dec:dec,
+      inc:cr.id?(state.incid||[]).filter(i=>i.carrierId===cr.id&&i.at>=from&&i.type!=='c').reduce((s,i)=>s+i.n,0):0};});
 }
+function choStats(rows){
+  // por chofer y tramo: el retiro cuenta al chofer del tramo 1; la entrega o devolución, al del tramo 2
+  const o={},add=(id,n,car)=>o[id]=o[id]||{id:id,n:n,car:car,t1:[],t2:[],inc:0};
+  rows.forEach(x=>{const t1=T1(x.c),t2=T2(x.c);
+    if(t1&&t1.driverId){add(t1.driverId,t1.driver,t1.carrierId).t1.push(x.ret);}
+    if(t2&&t2.driverId){add(t2.driverId,t2.driver,t2.carrierId).t2.push(x.ent);}
+    (x.c.incs||[]).forEach(i=>{const q=o[i.by];if(q)q.inc++;});});
+  const k=L=>{const e=L.filter(m=>m.ev),n=e.filter(m=>m.ok).length;return {n:n,d:e.length,v:pct(n,e.length)};};
+  return Object.values(o).map(q=>Object.assign(q,{ret:k(q.t1),ent:k(q.t2),tramos:q.t1.length+q.t2.length})).sort((a,b)=>b.tramos-a.tramos);
+}
+/* indicadores del período: lo que usan las pestañas, el reporte del contrato y el Excel */
+function indDatos(r){
+  const rows=rpRows(r),bk=bkInd(r),bh=rows.filter(x=>x.bod.ev),esp={};rows.forEach(x=>Object.keys(x.esp).forEach(k=>esp[k]=(esp[k]||0)+x.esp[k]/HOUR));
+  const pz=plzResp(bk);
+  return {r:r,rows:rows,bk:bk,carga:kpi(bk,'carga'),doc:kpi(bk,'doc'),asg:kpi(rows,['asg1','asg2']),asg1:kpi(rows,'asg1'),asg2:kpi(rows,'asg2'),ret:kpi(rows,'ret'),ent:kpi(rows,'ent'),
+    lis:kpi(rows,'lis'),cal:kpi(rows,'cal'),prf:kpi(rows,'prf'),bod:{d:bh.length,v:bh.length?bh.reduce((s,x)=>s+x.bod.h,0)/bh.length:null},esp:esp,
+    plz:pz,plzN:Object.values(pz).reduce((s,v)=>s+v,0),alm:rows.reduce((s,x)=>s+x.alm,0),rtn:rows.reduce((s,x)=>s+x.rtn,0),inc:incTot(rows,r)};
+}
+const CONTRATO=['carga','asg','doc','ret','ent','lis','cal'];
+function tileP(k,K,sub){const m=IND[k],lv=NIVEL[nivel(K.v,m.meta)];return '<div class="rpt-card rp-kpi" data-ind="'+k+'"><div class="rpt-l">'+m.t+'</div><div class="rpt-n">'+fmtPct(K.v)+'</div>'+
+  '<div class="rp-meta"><span class="cli-badge '+lv[0]+'">'+lv[2]+'</span><span>Meta '+m.meta+' %</span></div><div class="rp-sub">'+(K.d?K.n+' de '+K.d+' '+sub:'Aún sin datos medibles')+'</div><p class="rp-def">'+m.d+'</p></div>';}
+function tileN(k,val,sub,lv){const m=IND[k];return '<div class="rpt-card rp-kpi" data-ind="'+k+'"><div class="rpt-l">'+m.t+'</div><div class="rpt-n">'+val+'</div>'+(lv?'<div class="rp-meta"><span class="cli-badge '+NIVEL[lv][0]+'">'+(lv==='ok'?'Cumple':'Revisar')+'</span></div>':'')+'<div class="rp-sub">'+sub+'</div><p class="rp-def">'+m.d+'</p></div>';}
+function contratoHtml(){
+  const k=ui.rpMes||0,D=indDatos(mesR(k));
+  return '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Reporte de servicio del contrato · '+mesL(k)+'</h2></div>'+
+    '<div class="htabs rp-mes" role="group" aria-label="Mes">'+[0,1,2,3,4,5].map(i=>'<button class="htab'+(k===i?' active':'')+'" data-act="rpMes" data-v="'+i+'" aria-pressed="'+(k===i)+'">'+mesL(i).replace(/ de \d+$/,'')+'</button>').join('')+'</div>'+
+    '<div class="tw"><table class="t rp-contrato"><thead><tr><th>Indicador</th><th class="r">Medidos</th><th class="r">Meta</th><th>Resultado</th></tr></thead><tbody>'+
+    CONTRATO.map(x=>'<tr><td><b>'+IND[x].t+'</b><div class="muted rp-def">'+IND[x].d+'</div></td><td class="r num">'+D[x].d+'</td><td class="r num">'+IND[x].meta+' %</td><td>'+celda(D[x].v,IND[x].meta)+'</td></tr>').join('')+
+    '<tr><td><b>'+IND.plz.t+'</b><div class="muted rp-def">'+IND.plz.d+'</div></td><td class="r num">—</td><td class="r num">0</td><td><span class="rk '+(D.plzN?'off':'on')+'"><i aria-hidden="true"></i>'+D.plzN+'</span></td></tr>'+
+    '</tbody></table></div><p class="muted rp-note">Verde cumple la meta, ámbar está a 5 puntos o menos y rojo más abajo. Es la base para renovar o ajustar el acuerdo de coordinación de transporte.</p></div>';
+}
+const REP_CAT=[['coord','Servicio de coordinación','Reporte mensual del contrato y tiempos de carga de bookings y de asignación de choferes.'],
+  ['tramos','Tramos y choferes','Retiro y entrega en ventana por transportista, por chofer y por tramo.'],
+  ['bod','Bodega','Tiempo en bodega, listo sin salir y esperas por causa.'],
+  ['plz','Plazos y costos','Plazos vencidos por responsable y días de almacenaje y retención.'],
+  ['doc','Documentos','Cuándo se completó cada booking frente a su límite.'],
+  ['det','Detalle de contenedores','Una fila por contenedor con todas sus mediciones.']];
 function vReportes(){
-  const rows=rpRows(),bks=[...new Set(rows.map(x=>x.b))];
-  const K={conf:kpi(rows,'conf'),ret:kpi(rows,'ret'),ent:kpi(rows,'ent'),prf:kpi(rows,'prf')};
-  const tile=(k,t,sub)=>{const lv=NIVEL[nivel(K[k].v,METAS[k])];return '<div class="rpt-card rp-kpi"><div class="rpt-l">'+t+'</div><div class="rpt-n">'+fmtPct(K[k].v)+'</div>'+
-    '<div class="rp-meta"><span class="cli-badge '+lv[0]+'"><span aria-hidden="true">'+lv[1]+'</span> '+lv[2]+'</span><span>Meta '+METAS[k]+' %</span></div><div class="rp-sub">'+(K[k].d?K[k].n+' de '+K[k].d+' '+sub:'Aún sin contenedores medibles')+'</div></div>';};
-  // por transportista
-  const car=carStats(rows).sort((a,b)=>b.n-a.n);
-  // volumen por semana
-  const byW={};rows.forEach(x=>{const w=weekStart(x.b.pickFrom);(byW[w]=byW[w]||{v:0,teu:0,bk:new Set()}).v++;byW[w].teu+=teu(x.b);byW[w].bk.add(x.b.id);});
-  const ws=Object.keys(byW).map(Number).sort((a,b)=>a-b),weeks=[];
-  if(ws.length)for(let w=ws[0];w<=ws[ws.length-1];w+=7*DAY){const o=byW[w]||{v:0,teu:0,bk:new Set()},lbl=new Date(w).toLocaleDateString('es-PA',{timeZone:'America/Panama',day:'2-digit',month:'short'}).replace('.','');
-    weeks.push({l:lbl,v:o.v,tip:'Semana del '+lbl+': '+o.v+' contenedores · '+o.teu+' TEU · '+o.bk.size+' bookings'});}
-  const by=f=>rows.reduce((m,x)=>{const k=f(x);m[k]=(m[k]||0)+1;return m;},{});
-  const tot=rows.length,teus=rows.reduce((s,x)=>s+teu(x.b),0);
-  return '<section class="view"><div class="vhead"><div><h1 class="sc-title">Reportes</h1><p class="sc-sub">Cumplimiento, desempeño por transportista y volumen. El período se cuenta por el inicio de la ventana de retiro de cada booking.</p></div>'+
-   '<button class="btn-p btn-green inl" data-act="xlsx">Descargar Excel</button></div>'+
+  if(!PERIODOS.some(p=>p[0]===ui.rp))ui.rp='30';const tab=IX_TABS.some(x=>x[0]===ui.ix)?ui.ix:'res';
+  const D=indDatos(rango()),rows=D.rows,tot=rows.length,teus=rows.reduce((s,x)=>s+teu(x.b),0),nb=new Set(rows.map(x=>x.b.id)).size;
+  const head='<section class="view ix"><div class="vhead"><div><h1 class="sc-title">Indicadores</h1><p class="sc-sub">Un indicador por concepto, cada uno con su definición. El período se cuenta por el inicio de la ventana de retiro de cada booking.</p></div>'+
+   '<button class="btn-p btn-green inl" data-act="xlsx" data-k="todo">Descargar Excel</button></div>'+
+   '<div class="htabs ix-tabs" role="tablist" aria-label="Indicadores">'+IX_TABS.map(x=>'<button class="htab'+(tab===x[0]?' active':'')+'" role="tab" aria-selected="'+(tab===x[0])+'" data-act="ix" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>'+
    '<div class="htabs rp-per" role="group" aria-label="Período">'+PERIODOS.map(p=>'<button class="htab'+(ui.rp===p[0]?' active':'')+'" data-act="rp" data-v="'+p[0]+'" aria-pressed="'+(ui.rp===p[0])+'">'+p[1]+'</button>').join('')+
-   '<span class="muted rp-cnt">'+bks.length+' bookings · '+tot+' contenedores · '+teus+' TEU</span></div>'+
-   '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Cumplimiento</h2></div><div class="rp-kpis">'+
-    tile('conf','Confirmados ≤ 1 h','confirmados a tiempo')+tile('ret','Retiro en ventana','retirados a tiempo')+tile('ent','Entrega o devolución en ventana','entregados o devueltos a tiempo')+tile('prf','Pruebas completas','con EIR retiro, sello y EIR entrega')+
-    (()=>{const from=periodo(),inc=(state.incid||[]).filter(x=>x.at>=from),n=inc.reduce((s,x)=>s+x.n,0),v=tot?Math.round(n/tot*1000)/10:null,by=o=>inc.filter(x=>(x.origen||x.type)===o).reduce((s,x)=>s+x.n,0);
-      return '<div class="rpt-card rp-kpi"><div class="rpt-l">Incidencias por cada 100 contenedores</div><div class="rpt-n">'+(v===null?'—':v.toLocaleString('es-PA'))+'</div><div class="rp-sub">'+n+' contenedores afectados: '+by('t')+' avisados por el transportista · '+by('dp')+' detectados por DP World · '+by('c')+' cancelados por el cliente</div></div>';})()+
-    '<div class="rpt-card rp-kpi rp-na"><div class="rpt-l">No disponible aún</div><div class="rp-sub"><b>Conciliación semanal</b>: el prototipo todavía no registra el cierre de conciliación.</div></div></div></div>'+
-   '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Desempeño por transportista</h2></div><div class="tw"><table class="t"><thead><tr><th>Transportista</th><th class="r">Contenedores</th><th class="r">TEU</th><th>Confirmación ≤ 1 h</th><th>Retiro en ventana</th><th>Entrega en ventana</th><th>Pruebas completas</th><th class="r">Rechazos</th><th class="r">Cancelaciones</th><th class="r">Asignados directo</th></tr></thead><tbody>'+
-    car.map(x=>'<tr><td><b>'+esc(x.cr.name)+'</b></td><td class="r num">'+x.n+'</td><td class="r num">'+x.teu+'</td><td>'+celda(x.conf.v,METAS.conf,x.conf.d)+'</td><td>'+celda(x.ret.v,METAS.ret,x.ret.d)+'</td><td>'+celda(x.ent.v,METAS.ent,x.ent.d)+'</td><td>'+celda(x.prf.v,METAS.prf,x.prf.d)+'</td><td class="r num">'+x.dec+'</td><td class="r num">'+(state.incid||[]).filter(i=>i.carrierId===x.cr.id&&i.at>=periodo()&&i.type!=='c').reduce((s,i)=>s+i.n,0)+'</td><td class="r num">'+x.forz+'</td></tr>').join('')+
-    '</tbody></table></div><p class="muted rp-note">Debajo de cada porcentaje, cuántos contenedores se pudieron medir. Rechazos: «No puedo» del transportista más confirmaciones rechazadas por DP World. Asignados directo: DP World los asignó porque no confirmó a tiempo.</p></div>'+
-   '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Volumen y tendencia</h2></div><div class="grid2">'+
-    '<div class="panel"><div class="rpt-sec-title">Contenedores por semana</div>'+(weeks.length?barsSvg(weeks):'<div class="empty">Sin datos en el período.</div>')+'</div>'+
-    '<div class="panel">'+hbars('Por naviera',by(x=>x.b.naviera))+hbars('Por terminal de entrega',by(x=>x.b.delLoc.split(' · ')[0]))+hbars('Por tamaño',by(x=>x.b.size))+'</div></div></div>'+
-   '<div class="rp-tip" id="rptip" hidden></div></section>';
+   (ui.rp==='rango'?'<label class="rp-f">Desde <input class="fin" type="date" id="rpDe" value="'+esc(ui.rpDe||'')+'"></label><label class="rp-f">Hasta <input class="fin" type="date" id="rpA" value="'+esc(ui.rpA||'')+'"></label>':'')+
+   '<span class="muted rp-cnt" id="rpCnt" data-n="'+tot+'">'+nb+' bookings · '+tot+' contenedores · '+teus+' TEU</span></div>';
+  let body='';
+  const kp=x=>'<div class="sec"><div class="rp-kpis">'+x+'</div></div>';
+  const incT=tileN('inc',D.inc.v===null?'—':fmtN(D.inc.v),D.inc.n+' en '+tot+' contenedores');
+  const plzT=tileN('plz',String(D.plzN),Object.entries(D.plz).map(e=>esc(e[0])+' '+e[1]).join(' · ')||'Ninguno en el período',D.plzN?'crit':'ok');
+  const costT=tileN('cost',D.alm+D.rtn+' días',D.alm+' de almacenaje · '+D.rtn+' de retención',D.alm+D.rtn?'crit':'ok');
+  const bodT=tileN('bod',D.bod.v===null?'—':fmtN(D.bod.v,' h'),D.bod.d+' contenedores medidos');
+  if(tab==='res'){
+    const byW={};rows.forEach(x=>{const w=weekStart(x.b.pickFrom);(byW[w]=byW[w]||{v:0,teu:0,bk:new Set()}).v++;byW[w].teu+=teu(x.b);byW[w].bk.add(x.b.id);});
+    const ws=Object.keys(byW).map(Number).sort((a,b)=>a-b),weeks=[];
+    if(ws.length)for(let w=ws[0];w<=ws[ws.length-1];w+=7*DAY){const o=byW[w]||{v:0,teu:0,bk:new Set()},l=new Date(w).toLocaleDateString('es-PA',{timeZone:'America/Panama',day:'2-digit',month:'short'}).replace('.','');
+      weeks.push({l:l,v:o.v,tip:'Semana del '+l+': '+o.v+' contenedores · '+o.teu+' TEU · '+o.bk.size+' bookings'});}
+    const by=f=>rows.reduce((m,x)=>{const k=f(x);m[k]=(m[k]||0)+1;return m;},{});
+    body=kp(tileP('carga',D.carga,'bookings en 60 min o menos')+tileP('asg',D.asg,'asignaciones en 30 min o menos')+tileP('ret',D.ret,'retirados a tiempo')+tileP('ent',D.ent,'entregados o devueltos a tiempo')+
+      tileP('lis',D.lis,'salieron en 4 h o menos')+tileP('doc',D.doc,'bookings a tiempo')+tileP('cal',D.cal,'con datos completos')+plzT+costT+incT)+
+     '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Volumen y tendencia</h2></div><div class="grid2">'+
+     '<div class="panel"><div class="rpt-sec-title">Contenedores por semana</div>'+(weeks.length?barsSvg(weeks):'<div class="empty">Sin datos en el período.</div>')+'</div>'+
+     '<div class="panel">'+hbars('Por naviera',by(x=>x.b.naviera))+hbars('Por terminal de entrega',by(x=>x.b.delLoc.split(' · ')[0]))+hbars('Por tamaño',by(x=>x.b.size))+'</div></div></div>';
+  }else if(tab==='coord'){
+    body=kp(tileP('carga',D.carga,'bookings en 60 min o menos')+tileP('asg',D.asg,'asignaciones en 30 min o menos · tramo 1 '+fmtPct(D.asg1.v)+' · tramo 2 '+fmtPct(D.asg2.v))+tileP('doc',D.doc,'bookings a tiempo'))+contratoHtml();
+  }else if(tab==='tramos'){
+    const car=carStats(rows),ch=choStats(rows),sum=car.reduce((s,x)=>s+x.n,0);
+    body=kp(tileP('ret',D.ret,'retirados a tiempo')+tileP('ent',D.ent,'entregados o devueltos a tiempo')+tileP('prf',D.prf,'con sus 3 pruebas'))+
+     '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Por transportista</h2></div><div class="tw"><table class="t rp-car"><thead><tr><th>Transportista</th><th class="r">Contenedores</th><th class="r">TEU</th><th>Retiro en ventana</th><th>Entrega en ventana</th><th>Pruebas completas</th><th class="r">Rechazos</th><th class="r">Incidencias</th></tr></thead><tbody>'+
+      car.map(x=>'<tr><td><b>'+esc(x.cr.name)+'</b></td><td class="r num">'+x.n+'</td><td class="r num">'+x.teu+'</td><td>'+celda(x.ret.v,METAS.ret,x.ret.d)+'</td><td>'+celda(x.ent.v,METAS.ent,x.ent.d)+'</td><td>'+celda(x.prf.v,METAS.prf,x.prf.d)+'</td><td class="r num">'+x.dec+'</td><td class="r num">'+x.inc+'</td></tr>').join('')+
+      '<tr class="rp-tot"><td><b>Total</b></td><td class="r num" data-tot="'+sum+'"><b>'+sum+'</b></td><td class="r num"><b>'+car.reduce((s,x)=>s+x.teu,0)+'</b></td><td>'+celda(D.ret.v,METAS.ret,D.ret.d)+'</td><td>'+celda(D.ent.v,METAS.ent,D.ent.d)+'</td><td>'+celda(D.prf.v,METAS.prf,D.prf.d)+'</td><td></td><td></td></tr>'+
+      '</tbody></table></div><p class="muted rp-note">Debajo de cada porcentaje, cuántos contenedores se pudieron medir. El contenedor cuenta para el transportista que lo tiene ahora.</p></div>'+
+     '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Por chofer y tramo</h2><span class="psect-cnt">'+ch.length+'</span></div>'+(ch.length?'<div class="tw"><table class="t"><thead><tr><th>Chofer</th><th>Transportista</th><th class="r">Tramos</th><th>Retiro en ventana · tramo 1</th><th>Entrega en ventana · tramo 2</th><th class="r">Inconvenientes</th></tr></thead><tbody>'+
+      ch.map(q=>'<tr><td><b>'+esc(q.n||'—')+'</b></td><td>'+esc(CN[q.car]||'')+'</td><td class="r num">'+q.tramos+'</td><td>'+celda(q.ret.v,METAS.ret,q.ret.d)+'</td><td>'+celda(q.ent.v,METAS.ent,q.ent.d)+'</td><td class="r num">'+q.inc+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Sin tramos con chofer en el período.</div>')+'</div>';
+  }else if(tab==='bod'){
+    body=kp(bodT+tileP('lis',D.lis,'salieron en 4 h o menos'))+'<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Esperas por causa</h2></div><div class="panel">'+hbars('Horas en estados que traban la carga o descarga',D.esp,' h')+'</div></div>';
+  }else if(tab==='plz'){
+    const bk=rows.filter(x=>x.alm+x.rtn).reduce((m,x)=>{m[x.b.ref]=(m[x.b.ref]||0)+x.alm+x.rtn;return m;},{});
+    body=kp(plzT+costT)+'<div class="sec"><div class="grid2"><div class="panel">'+hbars('Plazos vencidos por responsable',D.plz,' alertas')+'</div><div class="panel">'+hbars('Días de almacenaje y retención por booking',bk,' días')+'</div></div></div>';
+  }else if(tab==='cal'){
+    const car=carStats(rows).filter(x=>x.n);
+    body=kp(tileP('cal',D.cal,'con datos completos')+tileP('prf',D.prf,'con sus 3 pruebas')+incT)+
+     '<div class="sec"><div class="grid2"><div class="panel"><div class="rpt-sec-title">Calidad del registro por transportista</div><div class="tw"><table class="t" style="min-width:0"><thead><tr><th>Transportista</th><th class="r">Medidos</th><th>Datos completos</th></tr></thead><tbody>'+
+      car.map(x=>'<tr><td><b>'+esc(x.cr.name)+'</b></td><td class="r num">'+x.cal.d+'</td><td>'+celda(x.cal.v,IND.cal.meta)+'</td></tr>').join('')+'</tbody></table></div></div>'+
+     '<div class="panel">'+hbars('Incidencias por causa',D.inc.by,' incidencias')+'</div></div></div>';
+  }else{
+    body='<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Catálogo de reportes</h2></div><div class="rp-cat">'+REP_CAT.map(x=>'<div class="rp-ci"><div><b>'+x[1]+'</b><span>'+x[2]+'</span></div><button class="btn-p btn-navy inl" data-act="xlsx" data-k="'+x[0]+'">Excel</button></div>').join('')+
+      '<div class="rp-ci"><div><b>Todos los bloques</b><span>Un solo Excel con una hoja por bloque, más el resumen con las definiciones.</span></div><button class="btn-p btn-green inl" data-act="xlsx" data-k="todo">Excel completo</button></div></div></div>'+contratoHtml();
+  }
+  return head+body+'<div class="rp-tip" id="rptip" hidden></div></section>';
 }
-/* exportación a Excel (SheetJS, la misma librería que usa Control de Horas) */
+/* exportación a Excel (SheetJS, la misma librería que usa Control de Horas): una hoja por bloque */
 function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js';sc.onload=()=>res(window.XLSX);sc.onerror=rej;document.head.appendChild(sc);});}
 const fx=t=>t?new Date(t).toLocaleString('sv-SE',{timeZone:'America/Panama',hour12:false}).slice(0,16):'';
 function rpSheets(){
-  const rows=rpRows(),per=(PERIODOS.find(p=>p[0]===ui.rp)||[])[1],yn=(m)=>m.ev?(m.ok?'Sí':'No'):'—';
-  const res=[['DP World · DP Bridge · Reporte de cumplimiento'],['Período',per,'Generado',fx(Date.now())],[],['Indicador','Valor %','Medidos','A tiempo / completos','Meta %','Estado']];
-  [['conf','Confirmados ≤ 1 h'],['ret','Retiro en ventana'],['ent','Entrega en ventana'],['prf','Pruebas completas']].forEach(k=>{const v=kpi(rows,k[0]);res.push([k[1],v.v,v.d,v.n,METAS[k[0]],NIVEL[nivel(v.v,METAS[k[0]])][2]]);});
-  res.push([],['No disponible aún','Incidencias por cada 100 contenedores; conciliación semanal (no se registran todavía)']);
-  const car=[['Transportista','Contenedores','TEU','Confirmación ≤1 h %','Retiro en ventana %','Entrega en ventana %','Pruebas completas %','Rechazos','Asignados directo']];
-  carStats(rows).forEach(x=>car.push([x.cr.name,x.n,x.teu,x.conf.v,x.ret.v,x.ent.v,x.prf.v,x.dec,x.forz]));
-  const byW={};rows.forEach(x=>{const w=weekStart(x.b.pickFrom);(byW[w]=byW[w]||{c:0,teu:0,b:new Set()}).c++;byW[w].teu+=teu(x.b);byW[w].b.add(x.b.id);});
-  const sem=[['Semana (lunes)','Bookings','Contenedores','TEU']].concat(Object.keys(byW).map(Number).sort((a,b)=>a-b).map(w=>[fx(w).slice(0,10),byW[w].b.size,byW[w].c,byW[w].teu]));
-  const det=[['Booking','Naviera','Tamaño','#','Contenedor','Transportista','Estado','Publicado','Confirmado','Min. a confirmar','Confirmado ≤1 h','Retiro desde','Retiro hasta','Retiro real','Retiro en ventana','Entrega desde','Entrega hasta','Entrega real','Entrega en ventana','Pruebas (de 3)','Pruebas completas','Terminal','Mercancía']];
-  rows.forEach(x=>{const b=x.b,c=x.c,t=x.t;det.push([b.ref,b.naviera,b.size,c.seq,c.number,CN[c.carrierId]||'',lbl(b,c.status),fx(t.publicado),fx(t.confirmado),x.conf.min===null?'':Math.round(x.conf.min),yn(x.conf),fx(b.pickFrom),fx(b.pickTo),fx(t.retiro),yn(x.ret),fx(b.delFrom),fx(b.delTo),fx(t.entregado),yn(x.ent),x.prf.ev?x.prf.n:'',yn(x.prf),b.delLoc,(b.cargo||{}).desc||'']);});
-  return {res:res,car:car,sem:sem,det:det,per:per};
+  const D=indDatos(rango()),rows=D.rows,per=perTxt(),yn=m=>m&&m.ev?(m.ok?'Sí':'No'):'—',r1=v=>v===null||v===undefined?'':Math.round(v*10)/10;
+  const res=[['DP World · DP Bridge · Indicadores'],['Período',per,'Generado',fx(Date.now())],[],['Indicador','Valor','Medidos','Cumplen','Meta','Estado','Definición']];
+  ['carga','asg','doc','ret','ent','lis','cal','prf'].forEach(k=>{const v=D[k];res.push([IND[k].t,v.v,v.d,v.n,IND[k].meta,NIVEL[nivel(v.v,IND[k].meta)][2],IND[k].d]);});
+  res.push([IND.bod.t,r1(D.bod.v),D.bod.d,'','','','Horas · '+IND.bod.d],[IND.plz.t,D.plzN,'','',0,D.plzN?'Revisar':'Cumple',IND.plz.d],[IND.cost.t,D.alm+D.rtn,'','',0,D.alm+D.rtn?'Revisar':'Cumple','Días · '+IND.cost.d],[IND.inc.t,D.inc.v,rows.length,D.inc.n,'','',IND.inc.d]);
+  const k0=ui.rpMes||0,M=indDatos(mesR(k0));
+  const coord=[['Reporte de servicio del contrato · '+mesL(k0)],[],['Indicador','Medidos','Cumplen','Resultado %','Meta %','Estado']].concat(CONTRATO.map(k=>[IND[k].t,M[k].d,M[k].n,M[k].v,IND[k].meta,NIVEL[nivel(M[k].v,IND[k].meta)][2]]))
+    .concat([[IND.plz.t,'','',M.plzN,0,M.plzN?'Revisar':'Cumple'],[],['Booking','Cliente','Correo recibido','Cargado','Minutos','A tiempo (≤ 60 min)']])
+    .concat(D.bk.filter(x=>x.carga.ev).map(x=>[x.b.ref,CL(x.b.clientId).short,fx(x.b.carga.mailAt),fx(x.b.createdAt||x.b.publishedAt),r1(x.carga.min),yn(x.carga)]))
+    .concat([[],['Booking','#','Contenedor','Tramo','Minutos hasta el chofer','A tiempo (≤ 30 min)']]).concat(rows.flatMap(x=>[['1',x.asg1],['2',x.asg2]].filter(a=>a[1].ev).map(a=>[x.b.ref,x.c.seq,x.c.number||'',a[0],r1(a[1].min),yn(a[1])])));
+  const car=carStats(rows),tram=[['Transportista','Contenedores','TEU','Retiro en ventana %','Entrega en ventana %','Pruebas completas %','Rechazos','Incidencias']].concat(car.map(x=>[x.cr.name,x.n,x.teu,x.ret.v,x.ent.v,x.prf.v,x.dec,x.inc])).concat([['Total',car.reduce((s,x)=>s+x.n,0),car.reduce((s,x)=>s+x.teu,0),D.ret.v,D.ent.v,D.prf.v]])
+    .concat([[],['Chofer','Transportista','Tramos','Retiro en ventana %','Entrega en ventana %','Inconvenientes']]).concat(choStats(rows).map(q=>[q.n,CN[q.car]||'',q.tramos,q.ret.v,q.ent.v,q.inc]))
+    .concat([[],['Booking','#','Contenedor','Tramo','Transportista','Chofer','Placa','Retiro','Entrega','En ventana']]).concat(rows.flatMap(x=>[1,2].map(n=>{const t=(x.c.tramos||[])[n-1];if(!t)return null;return [x.b.ref,x.c.seq,x.c.number||'',n,CN[t.carrierId]||'',t.driver||'',t.plate||'',fx(n===1?x.ret_at:t.ret),fx(n===1?t.ent:x.fin),yn(n===1?x.ret:x.ent)];}).filter(Boolean)));
+  const bod=[['Booking','#','Contenedor','Llegó a bodega','Carga o descarga completa','Horas en bodega','Salió de bodega','Horas listo sin salir','Salió en ≤ 4 h','Esperas']].concat(rows.filter(x=>x.bod.ev||x.lis.ev).map(x=>[x.b.ref,x.c.seq,x.c.number||'',fx((T1(x.c)||{}).ent),fx(x.t.bodega),r1(x.bod.h),fx((T2(x.c)||{}).ret||x.t.transito),r1(x.lis.h),yn(x.lis),Object.keys(x.esp).map(k=>k+' '+r1(x.esp[k]/HOUR)+' h').join(' · ')]));
+  const plz=[['Responsable','Plazos vencidos']].concat(Object.entries(D.plz)).concat([[],['Booking','#','Contenedor','Días de almacenaje','Días de retención']]).concat(rows.filter(x=>x.alm+x.rtn).map(x=>[x.b.ref,x.c.seq,x.c.number||'',x.alm,x.rtn]));
+  const doc=[['Booking','Tipo','Cliente','Documentos','Completos el','Límite','A tiempo']].concat(D.bk.map(x=>{const n=docN(x.b);return [x.b.ref,isImpo(x.b)?'Importación':'Exportación',CL(x.b.clientId).short,n[0]+' de '+n[1],fx(x.doc.at),fx(x.doc.lim),yn(x.doc)];}));
+  const det=[['Booking','Naviera','Tamaño','#','Contenedor','Transportista','Estado','Retiro desde','Retiro hasta','Retiro real','Retiro en ventana','Entrega desde','Entrega hasta','Entrega real','Entrega en ventana','Pruebas (de 3)','Pruebas completas','Datos completos','Días almacenaje','Días retención','Terminal','Mercancía']];
+  rows.forEach(x=>{const b=x.b,c=x.c;det.push([b.ref,b.naviera,b.size,c.seq,c.number||'',CN[c.carrierId]||'',lbl(b,c.status),fx(b.pickFrom),fx(b.pickTo),fx(x.ret_at),yn(x.ret),fx(b.delFrom),fx(b.delTo),fx(x.fin),yn(x.ent),x.prf.ev?x.prf.n:'',yn(x.prf),yn(x.cal),x.alm,x.rtn,b.delLoc,(b.cargo||{}).desc||'']);});
+  return {per:per,hojas:{res:['Resumen',res],coord:['Coordinación',coord],tramos:['Tramos y choferes',tram],bod:['Bodega',bod],plz:['Plazos y costos',plz],doc:['Documentos',doc],det:['Detalle contenedores',det]}};
 }
 function bajar(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);}
-async function exportXLSX(){
-  const d=rpSheets(),name='LastMile_Reporte_'+({'30':'30dias','90':'90dias','mes':'mes','todo':'todo'}[ui.rp]||ui.rp)+'_'+fx(Date.now()).slice(0,10);
+async function exportXLSX(k){
+  k=k||'todo';const d=rpSheets(),H=d.hojas,keys=k==='todo'?['res','coord','tramos','bod','plz','doc','det']:[k];
+  const name='LastMile_'+(k==='todo'?'Indicadores':H[k][0].replace(/\s+/g,'_'))+'_'+(ui.rp==='rango'?'rango':ui.rp)+'_'+fx(Date.now()).slice(0,10);
   try{
+    if(navigator.webdriver)throw 0;   // las pruebas automáticas descargan el CSV (sin internet)
     const X=await loadXLSX(),wb=X.utils.book_new();
-    [['Resumen',d.res,[30,12,10,20,8,12]],['Por transportista',d.car,[30,13,6,19,19,19,19,10,17]],['Por semana',d.sem,[16,10,13,8]],['Detalle contenedores',d.det,[18,12,8,4,16,28,22,17,17,10,10,17,17,17,10,17,17,17,10,9,10,30,34]]].forEach(sh=>{
-      const ws=X.utils.aoa_to_sheet(sh[1]);ws['!cols']=sh[2].map(w=>({wch:w}));X.utils.book_append_sheet(wb,ws,sh[0]);});
+    keys.forEach(q=>{const ws=X.utils.aoa_to_sheet(H[q][1]);ws['!cols']=(H[q][1].reduce((a,r)=>r.length>a.length?r:a,[])).map((_,i)=>({wch:i===0?24:16}));X.utils.book_append_sheet(wb,ws,H[q][0].slice(0,31));});
     bajar(new Blob([X.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),name+'.xlsx');toast('Excel descargado: '+name+'.xlsx');
   }catch(e){
-    // sin acceso a la librería: CSV del detalle (se abre en Excel)
-    const csv='\ufeff'+d.det.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+    // sin acceso a la librería: CSV del bloque (o del detalle, si se pidió todo); se abre en Excel
+    const q=k==='todo'?'det':k,csv='﻿'+H[q][1].map(r=>r.map(v=>'"'+String(v===null||v===undefined?'':v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
     bajar(new Blob([csv],{type:'text/csv'}),name+'.csv');
-    toast('Sin conexión a la librería de Excel: se descargó el detalle en CSV.',true);
+    if(!navigator.webdriver)toast('Sin conexión a la librería de Excel: se descargó '+H[q][0].toLowerCase()+' en CSV.',true);
   }
 }
 
@@ -2595,6 +2718,7 @@ function alertTick(silent){
   // sube un nivel a la vez y avisa a quien corresponde; si el plazo se corre, se rearma
   let changed=false;const R={info:1,warn:2,bad:3};
   state.bookings.forEach(b=>{b.alertas=b.alertas||{};limites(b).forEach(m=>{const r=m.pend?(R[m.lv]||0):0,prev=b.alertas[m.k]||0;
+    if(r===3&&!(b.venc||{})[m.k]){(b.venc=b.venc||{})[m.k]=Date.now();changed=true;}
     if(r<prev){b.alertas[m.k]=r;changed=true;return;}
     if(r<=prev)return;b.alertas[m.k]=r;changed=true;if(silent)return;
     const own=m.own==='doc'?[cli(b)]:m.own==='bodega'?['bodega','bodegaop']:[...new Set(m.cs.map(c=>c.carrierId).concat(m.cs.map(c=>((m.k==='ret'?T1(c):T2(c))||{}).driverId)).filter(Boolean))];
@@ -2860,10 +2984,12 @@ document.addEventListener('click',e=>{
    case 'seal':advForm(t.dataset.b,t.dataset.c,'bodega');break;
    case 'doc':downloadDoc(t.dataset.k,t.dataset.n,t.dataset.r);break;
    case 'rp':ui.rp=t.dataset.v;save();render();break;
+   case 'ix':ui.ix=t.dataset.v;save();render();window.scrollTo(0,0);break;
+   case 'rpMes':ui.rpMes=+t.dataset.v;save();render();break;
    case 'modFF':{state.settings.mods=state.settings.mods||{};const on=!ffOn();state.settings.mods.ff=on;log('Módulos: Freight Forwarding '+(on?'encendido':'apagado'));save();render();toast(on?'Cotizaciones y embarques encendidos.':'Modo Last Mile: cotizaciones y embarques apagados.');break;}
    case 'usoDias':ui.usoDias=+t.dataset.v;save();render();break;
    case 'usoXlsx':usoXlsx();break;
-   case 'xlsx':exportXLSX();break;
+   case 'xlsx':exportXLSX(t.dataset.k);break;
    case 'cliCancel':ov.dataset.detail='';cliCancelForm(t.dataset.id);break;
    case 'cliCancelDo':cliCancelDo(t.dataset.id);break;
    case 'reasign':ov.dataset.detail='';reasignForm(t.dataset.b,t.dataset.c,t.dataset.m,t.dataset.at||null);break;
@@ -2925,7 +3051,7 @@ document.addEventListener('click',e=>{
    case 'reset':state=seed();migrate();FILES.clear().catch(()=>{});expSeen=new Set();save();closeModal();render();toast('Demo reiniciada con datos de ejemplo.');break;
   }
 });
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='ch-eir'){chEirSave();return;}if(['bitU','bitD','bitH'].indexOf(t.id)>=0){ui[t.id]=t.value;save();document.getElementById('bitRes').innerHTML=bitRes();return;}if(t.closest&&t.closest('#qfForm')){qVis();}if(t.id==='cf-role'){document.getElementById('cf-emp').innerHTML=empOpts(t.value);document.getElementById('cf-emp-w').hidden=!/cliente|transportista/.test(t.value);}if(t.dataset&&t.dataset.act==='cfgShow'){document.getElementById('cf-pass').type=t.checked?'text':'password';}if(t.id==='rx-o'){document.getElementById('rx-m').innerHTML=MOTIVOS[t.value].map(x=>'<option>'+x+'</option>').join('');}if(t.dataset&&t.dataset.act==='waSet'){const k=t.dataset.k,v=t.value.trim(),c=WA.find(x=>x[0]===k)[1];const ok=!v||waGrupo(v)||(!/[a-z]/i.test(v)&&waIntl(v).length>=10&&waIntl(v).length<=15);if(!ok){toast('Revisa '+c+': pon un celular de WhatsApp (6123-4567 o +507 6123-4567) o el enlace de un grupo (https://chat.whatsapp.com/…).',true);return;}if(v&&!waGrupo(v)){t.value=waFmt(waIntl(v));}const val=t.value.trim();if(k==='coord'){if(!val){toast('Coordinación necesita un número.',true);t.value=waNum(k);return;}state.settings.auto.tel=val;}else state.settings.wa[k]=val;log('WhatsApp de '+c+': '+(v||'sin número'));save();toast('Número de '+c+' guardado.');}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='ch-eir'){chEirSave();return;}if(t.id==='rpDe'||t.id==='rpA'){ui[t.id]=t.value;save();render();return;}if(['bitU','bitD','bitH'].indexOf(t.id)>=0){ui[t.id]=t.value;save();document.getElementById('bitRes').innerHTML=bitRes();return;}if(t.closest&&t.closest('#qfForm')){qVis();}if(t.id==='cf-role'){document.getElementById('cf-emp').innerHTML=empOpts(t.value);document.getElementById('cf-emp-w').hidden=!/cliente|transportista/.test(t.value);}if(t.dataset&&t.dataset.act==='cfgShow'){document.getElementById('cf-pass').type=t.checked?'text':'password';}if(t.id==='rx-o'){document.getElementById('rx-m').innerHTML=MOTIVOS[t.value].map(x=>'<option>'+x+'</option>').join('');}if(t.dataset&&t.dataset.act==='waSet'){const k=t.dataset.k,v=t.value.trim(),c=WA.find(x=>x[0]===k)[1];const ok=!v||waGrupo(v)||(!/[a-z]/i.test(v)&&waIntl(v).length>=10&&waIntl(v).length<=15);if(!ok){toast('Revisa '+c+': pon un celular de WhatsApp (6123-4567 o +507 6123-4567) o el enlace de un grupo (https://chat.whatsapp.com/…).',true);return;}if(v&&!waGrupo(v)){t.value=waFmt(waIntl(v));}const val=t.value.trim();if(k==='coord'){if(!val){toast('Coordinación necesita un número.',true);t.value=waNum(k);return;}state.settings.auto.tel=val;}else state.settings.wa[k]=val;log('WhatsApp de '+c+': '+(v||'sin número'));save();toast('Número de '+c+' guardado.');}});
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='bitQ'){ui.bitQ=t.value;save();document.getElementById('bitRes').innerHTML=bitRes();return;}if(t.id==='cq'){const box=document.getElementById('rgBox');if(box){const q=parseInt(t.value,10)||0;box.innerHTML=reglasHtml(reglas(B(box.dataset.b),ui.carrier,q));}}});
 document.addEventListener('change',e=>{
   const t=e.target, a=t.dataset&&t.dataset.act;
