@@ -1,6 +1,6 @@
 /* Plazos que mandan: aviso, en riesgo y alerta según la hora; jerarquía en la bitácora; plazos en el detalle y el calendario. */
 module.exports={nombre:'Plazos y alertas',async run({browser,ok,L}){
-  const p=await L.abrir(browser);await L.login(p,'admin');
+  const p=await L.abrir(browser);await L.login(p,'admin');await L.sec(p,'main');
   const prep=h=>`const b=state.bookings.find(x=>x.tipo!=='impo'&&x.containers.some(c=>c.status==='asignado'));b.containers.forEach(c=>{if(['publicado','confirmado','asignado'].includes(c.status)){c.status='asignado';c.carrierId=c.carrierId||'c1';}});b.pickFrom=Date.now()-30*HOUR;b.pickTo=Date.now()+(${h})*HOUR;b.delFrom=b.pickTo+HOUR;b.delTo=b.pickTo+60*HOUR;state._b=b.id;`;
   await L.mod(p,prep(12),{});let s=await L.st(p);const id=s._b;let b=s.bookings.find(x=>x.id===id);
   ok((b.alertas||{}).ret===1,'12 h antes: nivel aviso ('+JSON.stringify(b.alertas)+')');

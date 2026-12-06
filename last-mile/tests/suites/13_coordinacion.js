@@ -32,7 +32,7 @@ module.exports={nombre:'Coordinación con autonomía',async run({browser,ok,L}){
   ok(/Confirmaciones de transportistas/.test(tc)&&/Plazos de todos los contenedores/.test(tc),'coordinación tiene sus avisos');
   ok(!/Cotizaciones y embarques|Nueva solicitud de cotización/.test(tc),'coordinación no ve avisos de FF');
   // DP World (admin) solo monitorea
-  await L.salir(p);await L.login(p,'admin');await L.act(p,'vista',{v:'lista'});
+  await L.salir(p);await L.login(p,'admin');await L.sec(p,'main');await L.act(p,'vista',{v:'lista'});
   const ta=await L.texto(p);ok(/Panel DP World/.test(ta)&&/Monitoreo/.test(ta),'admin: panel de monitoreo');
   ok(!/Por aprobar/.test(ta),'admin: sin «Por aprobar»');
   ok(!p.errs.length,'sin errores JS '+p.errs.join(' | '));await p.context().close();

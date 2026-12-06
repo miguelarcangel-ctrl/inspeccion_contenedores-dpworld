@@ -9,9 +9,9 @@ module.exports={nombre:'Módulos activos (modo Last Mile)',async run({browser,ok
   let m=await menu();ok(!m.includes('cotiz')&&!m.includes('emb'),'admin sin Cotizaciones ni Embarques: '+m.join(','));
   ok(!(await L.texto(p)).includes('Solicitudes de cotización nuevas'),'admin sin avisos de FF');
   await L.salir(p);
-  for(const [u,esp] of [['cernac',['main','cal','config']],['bodega',['main','cal','rampas','bit','config']],['costa',['main','cal','flota','config']]]){
+  for(const [u,esp] of [['cernac',['main','cal']],['bodega',['main','cal','rampas','bit','config']],['costa',['main','cal','flota']]]){
     await L.login(p,u);m=await menu();ok(JSON.stringify(m.sort())===JSON.stringify(esp.sort()),u+': menú '+m.join(','));
-    if(u==='cernac'){await L.sec(p,'config');ok(!/Cotizaciones/.test(await L.texto(p).then(t=>t.split('Notificaciones')[1]||'')),'cliente sin aviso de cotizaciones');}
+    if(u==='cernac'){await L.act(p,'notif');ok(!/Cotizaciones/.test(await L.texto(p).then(t=>t.split('Qué avisos recibir')[1]||'')),'cliente sin aviso de cotizaciones');}
     await L.salir(p);}
   for(const u of ['ventas','opsff']){await L.login(p,u);ok(/están apagados/.test(await L.texto(p))&&await L.visible(p,'#lg-user'),u+' no puede entrar');}
   await L.login(p,'admin');await L.sec(p,'config');await L.act(p,'modFF');
