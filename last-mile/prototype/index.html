@@ -82,6 +82,7 @@
   </div>
 </div>
 <script src="login-map.js"></script>
+<script src="servidor.js"></script>
 <script>
 (function(){
 'use strict';
@@ -328,10 +329,13 @@ function seed(){
     log:[{at:now-3*MIN,t:'Rutas del Caribe confirmó 5 contenedores de MAEU 258741963'},{at:now-6*MIN,t:'Costa Atlántica confirmó 12 contenedores de MAEU 258741963'},{at:now-8*MIN,t:'CERNAC creó ONEU PTY5562018 · 10 × 40\' DV · directo a Costa Atlántica'},{at:now-25*MIN,t:'CERNAC creó MAEU 258741963 · 21 × 40\' HC · publicado abierto'},{at:now-72*MIN,t:'CERNAC creó HLCU COL2610458 · 8 × 40\' HC · publicado abierto'}]};
 }
 /* archivos adjuntos: IndexedDB del navegador (sobreviven a recargas; localStorage no alcanza para PDF) */
-const FILES=(()=>{let db=null;
+const FILES_L=(()=>{let db=null;
   const open=()=>db||(db=new Promise((res,rej)=>{const r=indexedDB.open('dpw-lastmile-archivos',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));
   const tx=(modo,fn)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction('f',modo),q=fn(t.objectStore('f'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);}));
   return {put:(k,v)=>tx('readwrite',st=>st.put(v,k)),get:k=>tx('readonly',st=>st.get(k)),clear:()=>tx('readwrite',st=>st.clear())};})();
+// Con servidor, cada archivo se guarda también en Storage y, si no está en este equipo, se baja de ahí
+const FILES={put:(k,v)=>FILES_L.put(k,v).catch(e=>{if(!SRV.on)throw e;}).then(r=>{if(SRV.on&&SRV.tok&&!/^arch\//.test(k))SRV.subir(k,v).catch(e=>console.warn('DP Bridge · archivo',k,e&&e.message));return r;}),
+  get:k=>FILES_L.get(k).catch(()=>null).then(x=>x||(SRV.on&&!/^arch\//.test(k)?SRV.bajar(k).catch(()=>null):x)),clear:()=>FILES_L.clear()};
 const MAX_MB=10;
 const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name);
 function samplePdf(lines){
@@ -456,7 +460,7 @@ async function archLeer(m){
   if(r){r.forEach(b=>FMT.unpackBk(b,state));ARCH_MEM[m]=r;}return r;
 }
 async function archTick(force){
-  if(archOcupado||!state)return;
+  if(archOcupado||!state||SRV.on)return;   // con servidor el histórico vive allá; no se archiva en el equipo
   if(!force&&JSON.stringify(FMT.pack(state)).length<=ARCH_UMBRAL)return;
   const cur=mesK(Date.now()),por={};(state.hist||[]).forEach(b=>{const m=mesK(b.pickFrom);if(m<cur)(por[m]=por[m]||[]).push(b);});
   const meses=Object.keys(por).sort();if(!meses.length)return;
@@ -477,8 +481,158 @@ function archDe(r){
   if(falta.length)Promise.all(falta.map(archLeer)).then(()=>{if(ui.auth&&ui.sec==='reportes')render();});
   return {ms:ms,falta:falta,bks:ms.flatMap(m=>ARCH_MEM[m]||[])};
 }
-function save(){try{const P=FMT.pack(state),n=JSON.stringify(P).length;usoMarca(n);localStorage.setItem(KEY,JSON.stringify({state:P,ui:ui}));if(n>ARCH_UMBRAL&&!archOcupado)setTimeout(archTick,0);}catch(e){}}
-function load(){try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&r.state&&r.state.bookings){state=FMT.unpack(r.state);state.hist=state.hist||[];state.incid=state.incid||[];state.settings.auto=state.settings.auto||{on:true,perf:95,revert:15,noShowH:3,reopenMin:30,tel:'+507 6000-0000'};ui=Object.assign(ui,r.ui||{});ui.open=ui.open||{};ui.secOpen=ui.secOpen||{};}}catch(e){state=null;}if(!state||!state.bookings)state=seed();migrate();}
+/* ===== SERVIDOR (L14): con servidor.js (Supabase) los datos viven en el servidor, no en este equipo.
+   Todo pasa por funciones lm_* con la sesión: cada perfil recibe solo lo suyo y las marcas llevan la hora del servidor.
+   Cada 3 s se piden los cambios desde la última versión; lo que este equipo cambia se manda por fila (booking,
+   contenedor, bloque, chofer, camión, persona). Sin servidor.js (o con ?local=1) la app sigue guardando en este equipo. ===== */
+const SRV=(()=>{
+  const C=window.DPB_SERVIDOR||null,on=!!(C&&C.url&&C.anon&&C.key),TK='dpw-lastmile-ses';
+  const OFI=['admin','coord','bodega','ventas','opsff'],NOBL=['bookings','hist','flota','log','chCola','arch','uso'];
+  const MAP={bk:'bookings',ct:'contenedores',ch:'choferes',cm:'camiones',pe:'personal'};
+  let tok=null,yo=null,desde=0,SN=null,busy=false,otra=false,tmr=null,poll=null,avQ=[],ultimo=0,error='',recarga=false,recargaEn=0,HUERF={};
+  if(on)try{const t=JSON.parse(localStorage.getItem(TK)||'null');if(t&&t.key===C.key){tok=t.tok;yo=t.yo;}}catch(e){}
+  const guardarTk=()=>{try{if(tok)localStorage.setItem(TK,JSON.stringify({key:C.key,tok:tok,yo:yo}));else localStorage.removeItem(TK);}catch(e){}};
+  const H=()=>({apikey:C.anon,Authorization:'Bearer '+C.anon,'Content-Type':'application/json'});
+  const rpc=(f,a)=>fetch(C.url+'/rest/v1/rpc/'+f,{method:'POST',headers:H(),body:JSON.stringify(a||{})}).then(async r=>{
+    const j=await r.json().catch(()=>null);if(!r.ok){const e=new Error((j&&j.message)||('HTTP '+r.status));e.cod=j&&j.message;throw e;}return j;});
+  const fn=a=>fetch(C.url+'/functions/v1/push-lastmile',{method:'POST',headers:H(),body:JSON.stringify(Object.assign({key:C.key,token:tok},a))}).then(r=>r.json());
+  const ofi=()=>!!yo&&OFI.indexOf(yo.rol)>=0;
+  const J=o=>JSON.stringify(o===undefined?null:o);
+  function filas(st){
+    const F={bk:{},ct:{},bl:{},ch:{},cm:{},pe:{}};
+    [[st.bookings,false],[st.hist,true]].forEach(([L,h])=>(L||[]).forEach(b=>{const d=Object.assign({},b);delete d.containers;F.bk[b.id]={h:h,d:d};
+      (b.containers||[]).forEach(c=>{F.ct[c.id]={b:b.id,h:h,d:c};});}));
+    Object.keys(st).forEach(k=>{if(NOBL.indexOf(k)<0)F.bl[k]=k==='bodegas'?(st.bodegas||[]).map(x=>{const y=Object.assign({},x);delete y.personal;return y;}):st[k];});
+    ((st.flota||{}).choferes||[]).forEach(x=>{F.ch[x.id]={d:x};});
+    ((st.flota||{}).camiones||[]).forEach(x=>{F.cm[x.id]={d:x};});
+    (st.bodegas||[]).forEach(bd=>(bd.personal||[]).forEach(x=>{F.pe[x.id]={bod:bd.id,d:x};}));
+    return F;}
+  const huella=F=>{const S={};for(const t in F){S[t]={};for(const id in F[t])S[t][id]=J(F[t][id]);}return S;};
+  // Lo mismo que acepta el servidor (lm_aplicar): no se manda lo que este perfil no puede cambiar
+  function puede(t,id,f){const r=yo&&yo.rol;if(!r)return false;
+    if(OFI.indexOf(r)>=0)return !(t==='bl'&&id==='users'&&r!=='admin');
+    if(t==='bk')return r==='cliente'||r==='transportista';
+    if(t==='ct'){if(r==='chofer')return !!f&&(f.d.driverId===yo.quien||(f.d.tramos||[]).some(x=>x&&x.driverId===yo.quien));return r==='transportista'||r==='cliente'||r==='bodegaop';}
+    if(t==='bl')return (['confs','incid'].indexOf(id)>=0&&(r==='transportista'||r==='chofer'))||(['quotes','ships','incid'].indexOf(id)>=0&&r==='cliente');
+    if(t==='ch'||t==='cm')return r==='transportista'&&(!f||!f.d||f.d.carrierId===yo.carrier);
+    return false;}
+  function cambiosDe(F,S,todo){
+    const c={bookings:[],contenedores:[],bloques:{},choferes:[],camiones:[],personal:[],log:[],avisos:[]},hechos=[];
+    for(const t in S){
+      for(const id in S[t]){if(!todo&&SN[t]&&SN[t][id]===S[t][id])continue;const f=F[t][id];if(!todo&&!puede(t,id,f))continue;hechos.push([t,id]);
+        if(t==='bl')c.bloques[id]=f;else if(t==='ct')c.contenedores.push({id:id,booking_id:f.b,hist:f.h,data:f.d});
+        else if(t==='pe')c.personal.push({id:id,bodega:f.bod,data:f.d});else c[MAP[t]].push({id:id,hist:f.h,data:f.d});}
+      if(!todo&&SN[t])for(const id in SN[t])if(!(id in S[t])&&t!=='bl'&&(ofi()||((t==='ch'||t==='cm')&&puede(t,id,null)))){hechos.push([t,id]);c[MAP[t]].push({id:id,borrar:true});}
+    }
+    return {c:c,hechos:hechos};}
+  function vacio(){return {settings:{mode:'abierto',auto:{on:true,perf:95,revert:15,noShowH:3,reopenMin:30,tel:''},wa:{}},bookings:[],hist:[],incid:[],confs:[],log:[],
+    flota:{choferes:[],camiones:[]},bodegas:[],quotes:[],ships:[],carriers:[],clients:[],users:[],tramosV:1,choferV:1,docsV:1,ffSeeded:true,impoSeeded:true,alertInit:true};}
+  // Aplica lo que manda el servidor. Una fila con un cambio local todavía sin mandar no se pisa: sale en el próximo envío.
+  function aplicar(R){
+    const ini=!!R.ini,st=ini?vacio():state,toc=[];let cur=null;
+    const local=(t,id)=>{if(ini||!SN||!SN[t])return false;cur=cur||huella(filas(state));return cur[t][id]!==undefined&&SN[t][id]!==cur[t][id];};
+    const BX={};(st.bookings||[]).forEach(b=>{BX[b.id]=b;});(st.hist||[]).forEach(b=>{BX[b.id]=b;});
+    const quitaBk=id=>{st.bookings=st.bookings.filter(b=>b.id!==id);st.hist=st.hist.filter(b=>b.id!==id);};
+    (R.bookings||[]).forEach(r=>{if(local('bk',r.id))return;toc.push(['bk',r.id]);const ex=BX[r.id];
+      if(r.fuera){if(ex){quitaBk(r.id);delete BX[r.id];(ex.containers||[]).forEach(c=>toc.push(['ct',c.id]));}return;}
+      const nb=Object.assign({},r.d,{containers:ex?ex.containers:(HUERF[r.id]||[])});delete HUERF[r.id];
+      const L=r.h?st.hist:st.bookings,i=L.findIndex(b=>b.id===r.id);if(i>=0)L[i]=nb;else{quitaBk(r.id);(r.h?st.hist:st.bookings).push(nb);}BX[r.id]=nb;});
+    (R.contenedores||[]).forEach(r=>{if(local('ct',r.id))return;toc.push(['ct',r.id]);
+      const b=BX[r.b];if(r.fuera){if(b)b.containers=b.containers.filter(c=>c.id!==r.id);return;}
+      if(!b){(HUERF[r.b]=HUERF[r.b]||[]).push(r.d);return;}
+      const i=b.containers.findIndex(c=>c.id===r.id);if(i>=0)b.containers[i]=r.d;else{b.containers.push(r.d);b.containers.sort((x,y)=>(x.seq||0)-(y.seq||0));}});
+    // un booking que este perfil ya no ve y quedó sin contenedores visibles sale de la lista (por ejemplo, un viaje reasignado)
+    if(!ini&&!ofi())(R.contenedores||[]).forEach(r=>{const b=BX[r.b];if(r.fuera&&b&&!b.containers.length&&yo&&['chofer','bodegaop'].indexOf(yo.rol)>=0)quitaBk(b.id);});
+    Object.keys(R.bloques||{}).forEach(k=>{if(local('bl',k))return;toc.push(['bl',k]);
+      if(k==='bodegas'){const P={};(st.bodegas||[]).forEach(x=>{P[x.id]=x.personal||[];});st.bodegas=(R.bloques[k]||[]).map(x=>Object.assign({},x,{personal:P[x.id]||[]}));}
+      else st[k]=R.bloques[k];});
+    const lista=(L,r)=>{const i=L.findIndex(x=>x.id===r.id);if(r.fuera){if(i>=0)L.splice(i,1);}else if(i>=0)L[i]=r.d;else L.push(r.d);};
+    st.flota=st.flota||{choferes:[],camiones:[]};
+    (R.choferes||[]).forEach(r=>{if(local('ch',r.id))return;toc.push(['ch',r.id]);lista(st.flota.choferes,r);});
+    (R.camiones||[]).forEach(r=>{if(local('cm',r.id))return;toc.push(['cm',r.id]);lista(st.flota.camiones,r);});
+    if(!st.bodegas.length&&(R.personal||[]).length)st.bodegas=[{id:'clp',n:'Bodega CLP',lugar:'Colón',personal:[]}];
+    (R.personal||[]).forEach(r=>{if(local('pe',r.id))return;toc.push(['pe',r.id]);
+      st.bodegas.forEach(bd=>{bd.personal=bd.personal||[];if(r.fuera||bd.id!==(r.bod||'clp')){const i=bd.personal.findIndex(x=>x.id===r.id);if(i>=0&&(r.fuera||bd.id!==r.bod))bd.personal.splice(i,1);}});
+      if(!r.fuera){const bd=st.bodegas.find(x=>x.id===(r.bod||'clp'));if(bd)lista(bd.personal,r);}});
+    // bitácora: la del servidor más lo de este equipo que todavía no sale
+    const srvLog=ini?[]:(st.log||[]).filter(x=>typeof x.id==='number'),ids=new Set(srvLog.map(x=>x.id));
+    (R.log||[]).forEach(x=>{if(!ids.has(x.id)){srvLog.push(x);ids.add(x.id);}});
+    st.log=srvLog.concat(ini?[]:(state.log||[]).filter(x=>x.id===undefined)).sort((a,b)=>b.at-a.at).slice(0,3000);
+    if(ini){st.bookings.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));state=st;migrate();syncRef();SN=huella(filas(state));}
+    else{const F=filas(state);toc.forEach(([t,id])=>{if(F[t][id]===undefined)delete SN[t][id];else SN[t][id]=J(F[t][id]);});}
+    // avisos de esta persona
+    const nuevos=[];if((R.avisos||[]).length&&ui.user){const A=avLeer(),L=A[ui.user]=(A[ui.user]||[]).filter(x=>x.id!==undefined);
+      R.avisos.forEach(a=>{const i=L.findIndex(x=>x.id===a.id),o={id:a.id,t:a.t,x:a.x,bk:a.bk||null,at:a.at,r:a.r?1:0};if(i>=0){if(L[i].r)o.r=1;L[i]=o;}else{L.push(o);if(!ini&&!a.r)nuevos.push(o);}});
+      A[ui.user]=L.sort((a,b)=>b.at-a.at).slice(0,40);avGuardar(A);}
+    desde=Math.max(desde,R.v||0);ultimo=Date.now();
+    return {n:toc.length,nuevos:nuevos};}
+  async function sync(){
+    if(!on||!tok)return;if(busy){otra=true;return;}busy=true;
+    try{
+      if(SN){const F=filas(state),S=huella(F),d=cambiosDe(F,S,false),lg=(state.log||[]).filter(x=>x.id===undefined),av=avQ.splice(0);
+        d.c.log=lg.map(x=>({t:x.t,refs:x.refs||[]}));d.c.avisos=av;
+        if(d.hechos.length||lg.length||av.length){
+          const res=await rpc('lm_guardar',{p_token:tok,p_key:C.key,p_cambios:d.c});
+          d.hechos.forEach(([t,id])=>{if(S[t][id]===undefined)delete SN[t][id];else SN[t][id]=S[t][id];});lg.forEach(x=>{x.id='env';});
+          if(res&&res.avisos&&res.avisos.length)fn({accion:'avisos',ids:res.avisos}).catch(()=>{});
+          if(res&&res.ignorados&&res.ignorados.length){console.warn('DP Bridge · el servidor no aceptó',res.ignorados);recarga=true;}
+        }}
+      const full=!SN||(recarga&&Date.now()>recargaEn);if(full){recarga=false;recargaEn=Date.now()+60000;}
+      const R=await rpc('lm_cambios',{p_token:tok,p_key:C.key,p_desde:full?0:desde});
+      const out=aplicar(R);error='';
+      if(out.n||out.nuevos.length){save(true);
+        const a=document.activeElement,escribiendo=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.id&&a.id.indexOf('lg-')!==0;
+        if(ui.auth&&!escribiendo){render();const ov=document.getElementById('ov'),dt=ov.dataset.detail;if(!ov.hidden&&dt){if(dt.indexOf('kb:')===0)kbModal(dt.slice(3));else if(dt.indexOf('em:')===0)embModal(dt.slice(3));else if(B(dt))detail(dt);}}
+        out.nuevos.slice(0,2).forEach(x=>toast(x.t+' · '+x.x));}
+    }catch(e){error=e.cod||e.message||'SIN_RED';if(error==='SESION'){tok=null;yo=null;guardarTk();if(ui.auth){ui.auth=false;save();render();toast('Tu sesión terminó. Vuelve a entrar.',true);}}}
+    finally{busy=false;if(otra){otra=false;setTimeout(sync,50);}}
+  }
+  const programar=()=>{if(!on||!tok)return;clearTimeout(tmr);tmr=setTimeout(sync,250);};
+  const arrancar=()=>{if(poll)return;poll=setInterval(()=>{if(tok&&!document.hidden)sync();},3000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});window.addEventListener('online',()=>sync());};
+  async function entrar(tipo,d){
+    const r=tipo==='usuario'?await rpc('lm_login',{p_key:C.key,p_u:d.u,p_pass:d.pw})
+      :tipo==='chofer'?await rpc('lm_login_chofer',{p_key:C.key,p_ced:d.ced}):await rpc('lm_login_bodega',{p_key:C.key,p_persona:d.per,p_ced:d.ced});
+    tok=r.token;yo=r.yo;desde=0;SN=null;HUERF={};guardarTk();ui.user=yo.quien;
+    aplicar(await rpc('lm_cambios',{p_token:tok,p_key:C.key,p_desde:0}));arrancar();return yo;}
+  function salir(){if(tok)rpc('lm_salir',{p_token:tok}).catch(()=>{});tok=null;yo=null;SN=null;desde=0;guardarTk();}
+  // Primera vez en un espacio de demo o pruebas vacío: se siembra con los datos de ejemplo de la app
+  async function publico(){
+    let L=await rpc('lm_bodega_publica',{p_key:C.key});
+    if(!L.length&&C.key!=='dp_bridge'){const ini=semilla(),F=filas(ini);const d=cambiosDe(F,huella(F),true);d.c.log=(ini.log||[]).map(x=>({at:x.at,t:x.t,u:x.u,r:x.r,refs:x.refs||[]}));
+      await rpc('lm_sembrar',{p_key:C.key,p_cambios:d.c});L=await rpc('lm_bodega_publica',{p_key:C.key});}
+    return L;}
+  // datos de ejemplo completos: seed() más lo que agrega migrate() (usuarios, flota, bodegas, cotizaciones…)
+  function semilla(){const prev=state;state=seed();migrate();const st=state;state=prev;return st;}
+  async function reiniciar(){const st=semilla(),F=filas(st),d=cambiosDe(F,huella(F),true);await rpc('lm_reiniciar',{p_token:tok,p_key:C.key,p_cambios:d.c});
+    SN=null;desde=0;aplicar(await rpc('lm_cambios',{p_token:tok,p_key:C.key,p_desde:0}));save(true);}
+  async function arranque(){
+    if(!on)return;
+    try{const L=await publico();if(!ui.auth){state.bodegas=L.map(x=>({id:x.id,n:x.n,lugar:x.lugar,hoy:x.hoy,personal:x.personal}));if(lgB.paso)lgBodRender();}}catch(e){error='SIN_RED';}
+    if(tok&&ui.auth){try{SN=null;desde=0;aplicar(await rpc('lm_cambios',{p_token:tok,p_key:C.key,p_desde:0}));save(true);render();arrancar();}
+      catch(e){if((e.cod||'')==='SESION'){salir();ui.auth=false;save(true);render();}else{arrancar();}}}
+    else if(ui.auth){ui.auth=false;save(true);render();}}
+  // Archivos: además de este equipo, en Storage (bucket privado) con URLs firmadas
+  const ruta=k=>String(k).replace(/[^A-Za-z0-9._\/-]/g,'_');
+  async function subir(k,blob){if(!tok||!blob)return;const r=await fn({accion:'subir',ruta:ruta(k)});if(!r||!r.url)throw new Error(r&&r.error||'SUBIR');
+    const x=await fetch(r.url,{method:'PUT',headers:{'Content-Type':blob.type||'application/octet-stream','x-upsert':'true'},body:blob});if(!x.ok)throw new Error('SUBIR '+x.status);}
+  async function bajar(k){if(!tok)return null;const r=await fn({accion:'ver',ruta:ruta(k)});if(!r||!r.url)return null;const x=await fetch(r.url);return x.ok?await x.blob():null;}
+  async function pushAlta(reg){
+    const k=await fn({accion:'clave'});if(!k||!k.publicKey)throw new Error('CLAVE');
+    const b=atob(k.publicKey.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.publicKey.length%4)%4)),u8=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u8[i]=b.charCodeAt(i);
+    const sub=(await reg.pushManager.getSubscription())||(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8})),j=sub.toJSON();
+    await rpc('lm_push_alta',{p_token:tok,p_key:C.key,p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});}
+  return {on:on,key:on?C.key:'',cache:on?'dpw-lastmile-srv-'+C.key:'',get yo(){return yo;},get tok(){return tok;},get ultimo(){return ultimo;},get error(){return error;},
+    entrar:entrar,salir:salir,arranque:arranque,programar:programar,sync:sync,reiniciar:reiniciar,subir:subir,bajar:bajar,pushAlta:pushAlta,
+    aviso:(para,t,x,bk)=>{avQ.push({para:para,t:t,x:x,bk:bk||null});},
+    leidos:ids=>{if(tok)rpc('lm_avisos_leidos',{p_token:tok,p_key:C.key,p_ids:ids||null}).catch(()=>{});},
+    prueba:espera=>fn({accion:'prueba',espera:espera||0}),
+    _filas:filas,_aplicar:aplicar};
+})();
+function save(soloCache){try{const P=FMT.pack(state),n=JSON.stringify(P).length;usoMarca(n);
+  if(SRV.on){if(!soloCache)SRV.programar();if(n<4e6)localStorage.setItem(SRV.cache,JSON.stringify({state:P,ui:ui}));return;}
+  localStorage.setItem(KEY,JSON.stringify({state:P,ui:ui}));if(n>ARCH_UMBRAL&&!archOcupado)setTimeout(archTick,0);}catch(e){}}
+function load(){try{const r=JSON.parse(localStorage.getItem(SRV.on?SRV.cache:KEY)||'null');if(r&&r.state&&r.state.bookings){state=FMT.unpack(r.state);state.hist=state.hist||[];state.incid=state.incid||[];state.settings.auto=state.settings.auto||{on:true,perf:95,revert:15,noShowH:3,reopenMin:30,tel:'+507 6000-0000'};ui=Object.assign(ui,r.ui||{});ui.open=ui.open||{};ui.secOpen=ui.secOpen||{};}}catch(e){state=null;}if(!state||!state.bookings)state=seed();migrate();}
 function log(t,refs){state.log.unshift({at:Date.now(),t:t,u:ui.auth?ui.user:'',r:ui.auth?ui.role:'',refs:(refs||[]).filter(Boolean)});state.log=state.log.slice(0,3000);}
 const numsDe=cs=>cs.map(c=>c.number).filter(Boolean);
 
@@ -1605,6 +1759,7 @@ function destinos(to){
 function notify(to,titulo,texto,bk){
   const dest=destinos(to).filter(u=>{const x=persona(u);return x&&ntOn(u,ntKey(x.role,titulo));});
   if(!dest.length)return;
+  if(SRV.on){dest.forEach(u=>SRV.aviso(u,titulo,texto,bk));return;}   // con servidor: le llega en su equipo (centro de avisos y push)
   const A=avLeer(),at=Date.now();dest.forEach(u=>{A[u]=[{t:titulo,x:texto,bk:bk||null,at:at}].concat(A[u]||[]).slice(0,40);});avGuardar(A);
   if(!pushOK()||Notification.permission!=='granted')return;
   const subs=pushSubs();
@@ -1644,6 +1799,7 @@ function pushActivate(){
   if(!pushOK())return;
   Notification.requestPermission().then(p=>{
     if(p==='granted'){const s=pushSubs();s[ui.user]=Date.now();pushSet(s);
+      if(SRV.on)SRV.pushAlta(swReg).catch(()=>toast('No se pudo registrar este teléfono para avisos con la app cerrada.',true));
       swReg.showNotification('Notificaciones activadas',{body:'Te avisaremos aquí de lo que pase con tus bookings.\nPara: '+uName(ui.user),icon:'icon-192.png',badge:'badge-96.png',tag:uid('n')}).catch(()=>{});
       toast('Notificaciones activadas en este dispositivo.');}
     else toast('No se dio permiso para notificaciones.',true);
@@ -1730,6 +1886,7 @@ function usoPanel(){
    '<div class="uso-bar"><div class="uso-fill '+lv+'" style="width:'+Math.min(100,Math.max(1,pct))+'%"></div></div>'+
    '<p class="muted uso-s">'+(U.porDia==null?'Crecimiento: se calcula con los guardados de los próximos días.':U.porDia<=0?'Sin crecimiento en el período.':'Crece '+usoKb(U.porDia)+' por día'+(U.semanas!=null?' · al ritmo actual llega al umbral en <b>'+(U.semanas>520?'más de 10 años':Math.round(U.semanas)+' semanas')+'</b>':'')+'.')+
    ' Archivos adjuntos (PDF y fotos de EIR) en este dispositivo: <b id="usoArch">'+(usoArch>0?usoKb(usoArch):'—')+'</b>; se guardan aparte y no cuentan en los 4 MB.</p>'+
+   (SRV.on?'<p class="muted uso-s" id="usoSrv">Datos en el servidor (espacio '+esc(SRV.key)+'): '+(SRV.error?'sin conexión ahora; los cambios salen al volver la red.':'al día'+(SRV.ultimo?' · última lectura '+hm(SRV.ultimo):'')+'.')+' Lo de abajo es la copia de este equipo.</p>':'')+
    '<p class="muted uso-s" id="usoCompacto">Formato compacto (ids en lugar de copias, sin vacíos): ahorra <b>'+usoKb(U.completo-U.total)+'</b> frente a guardar todo completo ('+Math.round((1-U.total/Math.max(1,U.completo))*100)+'% menos).</p>'+
    (()=>{const A=state.arch||{},ms=Object.keys(A).sort();return '<h3 class="uso-t">Histórico archivado</h3><p class="muted uso-s">Al pasar de '+usoKb(ARCH_UMBRAL)+', el histórico de meses cerrados se guarda comprimido en este equipo y sale de los datos. Indicadores lo vuelve a leer cuando el período lo incluye.</p>'+
      (ms.length?'<div class="tw"><table class="t" style="min-width:0" id="usoArchT"><thead><tr><th>Mes</th><th class="r">Bookings</th><th class="r">Contenedores</th><th class="r">Sin comprimir</th><th class="r">Comprimido</th></tr></thead><tbody>'+ms.map(m=>'<tr><td>'+m+'</td><td class="r num">'+A[m].n+'</td><td class="r num">'+A[m].c+'</td><td class="r num">'+A[m].sin+' KB</td><td class="r num">'+A[m].kb+' KB</td></tr>').join('')+'</tbody></table></div>':'<p class="muted uso-s">Todavía no hay meses archivados.</p>');})()+
@@ -2023,7 +2180,27 @@ function chIncDo(){
   notify(['coord'],'Inconveniente del chofer',me.n+' · '+ui.chInc+' · '+(c.number||'#'+c.seq)+' · '+b.ref,b.id);
   ui.chInc='';ui.chV='trip:'+k;commit();toast('Enviado a coordinación.');
 }
+/* Entrada con servidor: valida allá y trae solo lo que ese perfil puede ver */
+const srvErr=(e,txt)=>{const err=document.getElementById('lg-err');err.textContent=/CREDENCIALES|CEDULA|INACTIVO/.test(e&&e.cod||'')?txt(e.cod):'No hay conexión con el servidor. Revisa la red e intenta de nuevo.';err.classList.add('show');};
+function srvLogin(){
+  const u=document.getElementById('lg-user').value.trim().toLowerCase(),pw=document.getElementById('lg-pass').value,err=document.getElementById('lg-err');
+  SRV.entrar('usuario',{u:u,pw:pw}).then(yo=>{
+    const usr=USERS[yo.quien]||{role:yo.rol,carrier:yo.carrier,client:yo.client};
+    const emp=usr.role==='cliente'?CL(usr.client):usr.role==='transportista'?state.carriers.find(c=>c.id===usr.carrier):{};
+    const msg=!emp||emp.active===false?'Tu empresa está dada de baja. Contacta a DP World.':!ffOn()&&FF_ROLES.indexOf(usr.role)>=0?'Cotizaciones y embarques están apagados en esta app. Pide a DP World que los encienda.':'';
+    if(msg){SRV.salir();err.textContent=msg;err.classList.add('show');return;}
+    err.classList.remove('show');
+    Object.assign(ui,{auth:true,user:yo.quien,role:yo.rol,carrier:yo.carrier||ui.carrier,client:yo.client||null,sec:(secsDe(yo.rol)[0]||['main'])[0]});usoIngreso(yo.quien);
+    document.getElementById('lg-pass').value='';save(true);render();window.scrollTo(0,0);usoAviso();
+  }).catch(e=>srvErr(e,()=>'Usuario o contraseña incorrectos'));
+}
 function chLogin(){
+  if(SRV.on){const v=document.getElementById('lg-ced').value.trim().toUpperCase().replace(/\s+/g,'');
+    if(!v){const err=document.getElementById('lg-err');err.textContent='Escribe tu número de cédula.';err.classList.add('show');return;}
+    SRV.entrar('chofer',{ced:v}).then(yo=>{document.getElementById('lg-err').classList.remove('show');
+      Object.assign(ui,{auth:true,user:yo.quien,role:'chofer',chofer:yo.quien,carrier:yo.carrier,client:null,sec:'main',chV:'',chInc:''});usoIngreso(yo.quien);
+      document.getElementById('lg-ced').value='';save(true);render();window.scrollTo(0,0);})
+    .catch(e=>srvErr(e,c=>c==='INACTIVO'?'Estás inactivo en la flota. Llama a coordinación de transporte.':'No encontramos esa cédula. Llama a coordinación de transporte.'));return;}
   const v=document.getElementById('lg-ced').value.trim().toUpperCase().replace(/\s+/g,''),err=document.getElementById('lg-err');
   const ch=flota().choferes.find(x=>x.ced===v);
   const msg=!v?'Escribe tu número de cédula.':!ch?'No encontramos esa cédula. Llama a coordinación de transporte.':ch.activo===false?'Estás inactivo en la flota. Llama a coordinación de transporte.':'';
@@ -2044,12 +2221,17 @@ function lgBodRender(){
   document.getElementById('lg-err').classList.remove('show');if(!on){f.innerHTML='';return;}
   const B0=state.bodegas||[],bd=B0.find(x=>x.id===lgB.bod),pe=bd&&bd.personal.find(x=>x.id===lgB.per);
   const hoy=b0=>state.bookings.reduce((n,b)=>n+b.containers.filter(c=>['rutaBod','bodega','listo','asig2'].indexOf(lugar(b,c))>=0).length,0);
-  f.innerHTML=lgB.paso===1?'<p class="lg-lbl lg-q">¿En qué bodega estás?</p>'+B0.map(x=>'<button type="button" class="lg-btn lg-alt lg-pick" data-act="lgBodSel" data-k="bod" data-v="'+x.id+'">'+esc(x.n)+' · '+esc(x.lugar)+'<small>'+hoy(x)+' contenedores hoy</small></button>').join('')+'<button type="button" class="lg-btn lg-alt" data-act="lgBod" data-v="0">Volver</button>'
+  f.innerHTML=lgB.paso===1?'<p class="lg-lbl lg-q">¿En qué bodega estás?</p>'+B0.map(x=>'<button type="button" class="lg-btn lg-alt lg-pick" data-act="lgBodSel" data-k="bod" data-v="'+x.id+'">'+esc(x.n)+' · '+esc(x.lugar)+'<small>'+(x.hoy!=null?x.hoy:hoy(x))+' contenedores hoy</small></button>').join('')+'<button type="button" class="lg-btn lg-alt" data-act="lgBod" data-v="0">Volver</button>'
    :lgB.paso===2?'<p class="lg-lbl lg-q">'+esc(bd.n)+' · ¿quién eres?</p>'+bd.personal.filter(x=>x.activo!==false).map(x=>'<button type="button" class="lg-btn lg-alt" data-act="lgBodSel" data-k="per" data-v="'+x.id+'">'+esc(x.n)+'</button>').join('')+'<button type="button" class="lg-btn lg-alt" data-act="lgBod" data-v="1">Volver</button>'
    :'<p class="lg-lbl lg-q">Hola, '+esc(pe.n.split(' ')[0])+'</p><div class="lg-fg"><label class="lg-lbl" for="lg-bced">Escribe tu cédula</label><input type="text" class="lg-in lg-ced" id="lg-bced" placeholder="3-712-1045" autocomplete="off"></div><button class="lg-btn" type="submit">Entrar a la bodega</button><button type="button" class="lg-btn lg-alt" data-act="lgBodSel" data-k="bod" data-v="'+bd.id+'">Volver</button>';
   if(lgB.paso===3)document.getElementById('lg-bced').focus();
 }
 function bodLogin(){
+  if(SRV.on){const v=document.getElementById('lg-bced').value.trim().toUpperCase().replace(/\s+/g,''),bd=(state.bodegas||[]).find(x=>x.id===lgB.bod),pe=bd&&bd.personal.find(x=>x.id===lgB.per);
+    SRV.entrar('bodega',{per:lgB.per,ced:v}).then(yo=>{document.getElementById('lg-err').classList.remove('show');
+      Object.assign(ui,{auth:true,user:yo.quien,role:'bodegaop',bodPer:yo.quien,client:null,sec:'main',bkV:''});usoIngreso(yo.quien);
+      lgB={paso:0};lgBodRender();save(true);render();window.scrollTo(0,0);})
+    .catch(e=>srvErr(e,()=>'La cédula no coincide con '+(pe?pe.n:'esa persona')+'. Revisa o llama a coordinación.'));return;}
   const bd=(state.bodegas||[]).find(x=>x.id===lgB.bod),pe=bd&&bd.personal.find(x=>x.id===lgB.per),v=document.getElementById('lg-bced').value.trim().toUpperCase().replace(/\s+/g,''),err=document.getElementById('lg-err');
   if(!pe||pe.activo===false||pe.ced!==v){err.textContent='La cédula no coincide con '+(pe?pe.n:'esa persona')+'. Revisa o llama a coordinación.';err.classList.add('show');return;}
   Object.assign(ui,{auth:true,user:pe.id,role:'bodegaop',bodPer:pe.id,client:null,sec:'main',bkV:''});usoIngreso(pe.id);
@@ -3054,8 +3236,8 @@ document.addEventListener('click',e=>{
    case 'cfgDelDo':cfgDelDo(t.dataset.k,t.dataset.id);break;
    case 'cfgShow':return;
    case 'notif':menu(false);ov.dataset.detail='';notifSheet();break;
-   case 'avLeer':{const A=avLeer();(A[ui.user]||[]).forEach(x=>x.r=1);avGuardar(A);notifSheet();renderRoles();break;}
-   case 'avAbrir':{const A=avLeer(),a=(A[ui.user]||[])[+t.dataset.i];if(!a)break;a.r=1;avGuardar(A);closeModal();renderRoles();
+   case 'avLeer':{const A=avLeer();(A[ui.user]||[]).forEach(x=>x.r=1);avGuardar(A);if(SRV.on)SRV.leidos(null);notifSheet();renderRoles();break;}
+   case 'avAbrir':{const A=avLeer(),a=(A[ui.user]||[])[+t.dataset.i];if(!a)break;a.r=1;avGuardar(A);if(SRV.on&&a.id)SRV.leidos([a.id]);closeModal();renderRoles();
      if(a.bk&&B(a.bk)&&ui.role!=='chofer'&&ui.role!=='bodegaop')abrirBk(a.bk);break;}
    case 'tutorial':menu(false);tutIni();break;
    case 'tutSig':tutPaso(_tour&&_tour.i===_tour.pasos.length-1?0:1,1);break;
@@ -3068,7 +3250,7 @@ document.addEventListener('click',e=>{
    case 'themeToggle':ui.theme=theme()==='light'?'dark':'light';save();render();break;
    case 'sec':closeModal();if(document.getElementById('drawer').classList.contains('open'))menu(false);ui.sec=t.dataset.k;ui.semF='';save();render();window.scrollTo(0,0);break;
    case 'demo':document.getElementById('lg-user').value=t.dataset.u;document.getElementById('lg-pass').value='demo';document.getElementById('lg-pass').focus();break;
-   case 'logout':if(_tour){_tour=null;document.getElementById('tour').hidden=true;}closeModal();document.getElementById('toasts').innerHTML='';ui.auth=false;ui.user='';ui.chofer=null;ui.chV='';['lgForm','lg-chBtn','lg-bodBtn','lg-demoW'].forEach(i=>document.getElementById(i).hidden=false);document.getElementById('lgCh').hidden=true;lgB={paso:0};lgBodRender();ui.bodPer=null;ui.bkV='';save();render();break;
+   case 'logout':if(SRV.on){SRV.salir();state=seed();migrate();syncRef();setTimeout(()=>SRV.arranque(),0);}if(_tour){_tour=null;document.getElementById('tour').hidden=true;}closeModal();document.getElementById('toasts').innerHTML='';ui.auth=false;ui.user='';ui.chofer=null;ui.chV='';['lgForm','lg-chBtn','lg-bodBtn','lg-demoW'].forEach(i=>document.getElementById(i).hidden=false);document.getElementById('lgCh').hidden=true;lgB={paso:0};lgBodRender();ui.bodPer=null;ui.bkV='';save();render();break;
    case 'rtap':ov.dataset.detail='';rampModal(t.dataset.b,t.dataset.c);break;
    case 'rfree':ov.dataset.detail='';freeModal(t.dataset.r);break;
    case 'toRamp':{const b=B(t.dataset.b),c=b.containers.find(x=>x.id===t.dataset.c),r=t.dataset.r;
@@ -3144,7 +3326,9 @@ document.addEventListener('click',e=>{
    case 'bulk':{const b=B(t.dataset.b),to=t.dataset.to;const cs=b.containers.filter(c=>c.carrierId===ui.carrier&&c.status===t.dataset.from&&(to!=='transito'||T2(c)));if(!cs.length){toast('Coordinación todavía no asigna el chofer de esos contenedores.',true);break;}
      const sp=stepOf(b,to);cs.forEach(c=>{c.status=to;stamp(c,to);tramoSync(b,c,to);if(sp.proof)c.proofs.push({type:sp.proof,name:sp.proof.replace(/\W+/g,'_')+'_'+c.number.replace(/\W/g,'')+'.pdf',by:'transportista'});});
      log(CN[ui.carrier]+' marcó '+cs.length+' cont. de '+b.ref+' como '+lbl(b,to).toLowerCase(),numsDe(cs));notifyAdv(b,to,cs.length,ui.carrier,cs.length===1?cs[0].number:'');commit();toast(cs.length+' contenedores actualizados a «'+lbl(b,to)+'».');break;}
-   case 'reset':state=seed();migrate();FILES.clear().catch(()=>{});ARCH_MEM={};expSeen=new Set();save();closeModal();render();toast('Demo reiniciada con datos de ejemplo.');break;
+   case 'reset':if(SRV.on){if(ui.role!=='admin'){toast('Con servidor, solo admin puede reiniciar la demo.',true);break;}
+     SRV.reiniciar().then(()=>{closeModal();render();toast('Demo reiniciada en el servidor con datos de ejemplo.');}).catch(e=>toast('No se pudo reiniciar: '+(e.cod||e.message),true));break;}
+     state=seed();migrate();FILES.clear().catch(()=>{});ARCH_MEM={};expSeen=new Set();save();closeModal();render();toast('Demo reiniciada con datos de ejemplo.');break;
   }
 });
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='ch-eir'){chEirSave();return;}if(t.id==='rpDe'||t.id==='rpA'){ui[t.id]=t.value;save();render();return;}if(['bitU','bitD','bitH'].indexOf(t.id)>=0){ui[t.id]=t.value;save();document.getElementById('bitRes').innerHTML=bitRes();return;}if(t.closest&&t.closest('#qfForm')){qVis();}if(t.id==='cf-role'){document.getElementById('cf-emp').innerHTML=empOpts(t.value);document.getElementById('cf-emp-w').hidden=!/cliente|transportista/.test(t.value);}if(t.dataset&&t.dataset.act==='cfgShow'){document.getElementById('cf-pass').type=t.checked?'text':'password';}if(t.id==='rx-o'){document.getElementById('rx-m').innerHTML=MOTIVOS[t.value].map(x=>'<option>'+x+'</option>').join('');}if(t.dataset&&t.dataset.act==='waSet'){const k=t.dataset.k,v=t.value.trim(),c=WA.find(x=>x[0]===k)[1];const ok=!v||waGrupo(v)||(!/[a-z]/i.test(v)&&waIntl(v).length>=10&&waIntl(v).length<=15);if(!ok){toast('Revisa '+c+': pon un celular de WhatsApp (6123-4567 o +507 6123-4567) o el enlace de un grupo (https://chat.whatsapp.com/…).',true);return;}if(v&&!waGrupo(v)){t.value=waFmt(waIntl(v));}const val=t.value.trim();if(k==='coord'){if(!val){toast('Coordinación necesita un número.',true);t.value=waNum(k);return;}state.settings.auto.tel=val;}else state.settings.wa[k]=val;log('WhatsApp de '+c+': '+(v||'sin número'));save();toast('Número de '+c+' guardado.');}});
@@ -3174,11 +3358,12 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches(
 document.getElementById('lgCh').addEventListener('submit',e=>{e.preventDefault();chLogin();});
 document.getElementById('lgBod').addEventListener('submit',e=>{e.preventDefault();bodLogin();});
 // en vivo: otra pestaña o dispositivo guardó una marca → se toma el estado nuevo sin tocar la sesión de esta
-window.addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const r=JSON.parse(e.newValue);if(r&&r.state&&r.state.bookings){state=FMT.unpack(r.state);migrate();syncRef();if(ui.auth)render();}}catch(x){}});
+window.addEventListener('storage',e=>{if(SRV.on||e.key!==KEY||!e.newValue)return;try{const r=JSON.parse(e.newValue);if(r&&r.state&&r.state.bookings){state=FMT.unpack(r.state);migrate();syncRef();if(ui.auth)render();}}catch(x){}});
 setInterval(()=>{if(ui.auth&&ui.sec==='vivo'&&document.getElementById('ov').hidden)render();},60000);
 window.addEventListener('online',()=>{if((state.chCola||[]).length){const n=state.chCola.length;state.chCola=[];save();if(ui.auth)render();toast(n+' marca'+(n>1?'s':'')+' enviada'+(n>1?'s':'')+' con la hora real.');}});
 document.getElementById('lgForm').addEventListener('submit',e=>{
   e.preventDefault();
+  if(SRV.on){srvLogin();return;}
   const u=document.getElementById('lg-user').value.trim().toLowerCase(),pw=document.getElementById('lg-pass').value,err=document.getElementById('lg-err'),usr=USERS[u];
   const emp=usr&&(usr.role==='cliente'?CL(usr.client):usr.role==='transportista'?state.carriers.find(c=>c.id===usr.carrier):{});
   const msg=!usr||usr.pass!==pw?'Usuario o contraseña incorrectos':usr.active===false?'Este usuario está dado de baja. Contacta a DP World.':!emp||emp.active===false?'Tu empresa está dada de baja. Contacta a DP World.':!ffOn()&&FF_ROLES.indexOf(usr.role)>=0?'Cotizaciones y embarques están apagados en esta app. Pide a DP World que los encienda.':'';
@@ -3195,7 +3380,9 @@ document.addEventListener('keydown',e=>{
 load();
 // el histórico archivado de los últimos meses se lee en segundo plano (perfiles y reportes de 90 días)
 setTimeout(()=>{if(state&&state.arch)archDe([Date.now()-100*DAY,Infinity]);archTick();},800);
-ffSync();alertTick(!state.alertInit);state.alertInit=true;save();
+if(SRV.on&&!SRV.tok)ui.auth=false;
+ffSync();alertTick(!state.alertInit);state.alertInit=true;save(SRV.on);
+if(SRV.on){const r=document.querySelector('.login-ref');if(r)r.textContent+=' · Datos en el servidor';SRV.arranque();}
 if(/[?&]lista\b/.test(location.search))ui.vista='lista';
 state.bookings.forEach(b=>{if(expired(b))expSeen.add(b.id);});
 render();

@@ -1,0 +1,55 @@
+# DP Bridge · servidor (fase L14)
+
+Supabase, proyecto `control-horas-dpworld` (compartido con Control de Horas). Todo lo de DP Bridge lleva el prefijo `lm_`.
+
+## Cómo está armado
+- **Tablas por entidad**:
+  - `lm_bookings`, `lm_contenedores`
+  - `lm_marcas` (hora del servidor de cada marca)
+  - `lm_choferes` y `lm_personal` (cédula cifrada con pgcrypto, clave en Vault, y huella para entrar), `lm_camiones`
+  - `lm_bloques` (ajustes, transportistas, clientes, usuarios sin contraseña, cotizaciones…)
+  - `lm_bitacora`, `lm_avisos`, `lm_push_subs`
+- **Nadie lee ni escribe las tablas directo.**
+  - RLS encendido y sin políticas; las tablas no tienen permisos para `anon`.
+  - Todo pasa por funciones `lm_*` con un token de sesión.
+- **Filtro por perfil en el servidor** (`lm_ve_cont`, `lm_ve_bk`, `lm_bloque`):
+
+  | Perfil | Qué ve |
+  |---|---|
+  | Oficina | Todo |
+  | Transportista | Lo suyo y lo ofertado a él |
+  | Cliente | Lo de su cliente |
+  | Chofer | Solo los viajes donde es el chofer |
+  | Bodega | Lo que pasa por bodega |
+
+- **Escrituras**: todas pasan por `lm_aplicar`, con las mismas reglas que la pantalla.
+  - Un transportista no pasa viajes a otro.
+  - Un chofer solo toca sus viajes.
+  - Bodega solo cambia los campos de bodega.
+  - Fuera de oficina, en listas compartidas, solo se agregan o cambian los elementos propios.
+- **Hora del servidor**: cada marca nueva del contenedor, de los tramos y de la bitácora de bodega se guarda con la hora en que llega al servidor.
+- **La bitácora y las marcas no admiten UPDATE, DELETE ni TRUNCATE** (lo impide un trigger).
+- **Tiempo casi real**: la app pide `lm_cambios` cada 3 s desde la última versión.
+  - Vuelve a mandar lo tocado en los últimos 15 s, para no perder escrituras que terminaron tarde.
+- **Archivos**: bucket privado `lm-archivos`.
+  - La función `push-lastmile` firma las URL para subir y ver, después de revisar con `lm_ruta_ok` que esa sesión puede abrir ese booking.
+- **Avisos**: cada aviso queda en `lm_avisos` y se ve en el centro de avisos de quien lo recibe, en cualquier equipo.
+  - `push-lastmile` lo manda por web-push (claves VAPID en `lm_push_config`) a los teléfonos registrados, aunque la app esté cerrada.
+
+## Espacios de datos (`key`)
+| key | Uso |
+|---|---|
+| `dp_bridge_demo` | dp-bridge.vercel.app (prototipo público). Se siembra solo con los datos de ejemplo la primera vez; admin puede reiniciarlo. |
+| `dp_bridge_test` | Pruebas automáticas (`?datos=prueba`, suite 25). |
+| `dp_bridge` | Producción. No se siembra ni se reinicia desde la app; se enciende con los usuarios reales. |
+
+Sin `servidor.js`, abriendo el archivo directo o con `?local=1`, la app guarda todo en el equipo, como antes. Las suites 1 a 24 corren así.
+
+## Archivos
+- `esquema.sql`: tablas, funciones y permisos (aplicado como migraciones `lm_dp_bridge_tablas`, `lm_dp_bridge_funciones` y `lm_login_variable`).
+- `push-lastmile/index.ts`: Edge Function (avisos push y URLs firmadas de archivos).
+- `../prototype/servidor.js`: dirección del proyecto, clave pública y espacio que usa cada dirección.
+
+## Pendiente para producción
+- Cargar los usuarios, la flota y el personal reales en `dp_bridge` y encender ese espacio en `servidor.js`.
+- Lectura de correos (fase posterior del plan).
