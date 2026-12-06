@@ -623,13 +623,14 @@ const aAllCard=b=>{const by={};b.containers.forEach(c=>{if(c.carrierId)by[c.carr
      '<div><span class="flbl">Transportistas</span><div class="chips">'+(Object.keys(by).map(k=>'<span class="chip">'+esc(CN[k])+' · '+by[k]+'</span>').join('')||'<span class="muted">Sin asignar</span>')+'</div></div>'+bar(b)+'</div>'+
      '<div class="bk-foot">'+(clock(b)||stagePill(b,'admin'))+'<button class="btn-p btn-navy inl" data-act="detail" data-id="'+b.id+'">Ver contenedores</button></div></article>';};
 function vAdmin(){
-  if(kbVista()==='tab')return kbView(ui.role==='coord'?'Coordinación de transporte':'Bookings Last Mile',ui.role==='coord'?'Todos los bookings por etapa. Asignas y reasignas sin esperar aprobación; lo que vence o está en riesgo pide tu acción.':'Todos los bookings por etapa. Coordinación de transporte asigna y resuelve; tú monitoreas y puedes intervenir.','',kbBookings('admin'),'Lista y ajustes');
+  const nb='<button class="btn-p btn-green inl" data-act="new">Cargar booking del cliente</button>';
+  if(kbVista()==='tab')return kbView(ui.role==='coord'?'Coordinación de transporte':'Bookings Last Mile',ui.role==='coord'?'Todos los bookings por etapa. Asignas y reasignas sin esperar aprobación; lo que vence o está en riesgo pide tu acción.':'Todos los bookings por etapa. Coordinación de transporte asigna y resuelve; tú monitoreas y puedes intervenir.',nb,kbBookings('admin'),'Lista y ajustes');
   const A=state.settings.auto,ns=noShows(),co=ui.role==='coord';
   const exp=state.bookings.filter(expired);
   let open=0,ruta=0,ent=0;state.bookings.forEach(b=>b.containers.forEach(c=>{const i=IDX[c.status];if(i===0)open++;else if(i>=3&&i<=5)ruta++;else if(i>=6)ent++;}));
   const s=state.settings;
   const active=id=>state.bookings.reduce((n,b)=>n+b.containers.filter(c=>c.carrierId===id&&IDX[c.status]>=2&&IDX[c.status]<=5).length,0);
-  return '<section class="view"><div class="vhead"><div><h1 class="sc-title">'+(co?'Panel de coordinación':'Panel DP World')+'</h1><p class="sc-sub">'+(co?'Asignas, reasignas y cierras cada booking. Lo que vence o está en riesgo es lo que pide tu acción.':'Monitoreo de la operación. Coordinación de transporte asigna y resuelve; tú puedes intervenir cuando haga falta.')+'</p></div>'+kbToggle('Lista y ajustes')+'</div>'+
+  return '<section class="view"><div class="vhead"><div><h1 class="sc-title">'+(co?'Panel de coordinación':'Panel DP World')+'</h1><p class="sc-sub">'+(co?'Asignas, reasignas y cierras cada booking. Lo que vence o está en riesgo es lo que pide tu acción.':'Monitoreo de la operación. Coordinación de transporte asigna y resuelve; tú puedes intervenir cuando haga falta.')+'</p></div><div class="acts">'+kbToggle('Lista y ajustes')+nb+'</div></div>'+
   '<div class="stats"><div class="sbox"><div class="sn '+(exp.length?'er':'sl')+'">'+exp.length+'</div><div class="sl2">Vencidos sin cubrir</div></div><div class="sbox"><div class="sn sa">'+open+'</div><div class="sl2">Cont. publicados</div></div><div class="sbox"><div class="sn en">'+ruta+'</div><div class="sl2">En operación</div></div><div class="sbox"><div class="sn ok">'+ent+'</div><div class="sl2">Entregados</div></div></div>'+
   (ns.length?'<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Posibles no-show · cita sin retiro hace más de '+A.noShowH+' h</h2><span class="psect-cnt">'+ns.length+'</span></div><div class="tw"><table class="t" style="min-width:0"><thead><tr><th>Transportista</th><th>Booking</th><th>Cita</th><th>Cont.</th><th></th></tr></thead><tbody>'+ns.map(x=>'<tr><td><b>'+esc(CN[x.cid])+'</b></td><td class="mono">'+esc(x.b.ref)+'</td><td><span class="cli-badge off">'+fmt(x.at)+' · '+ago(x.at)+'</span></td><td class="num">'+x.n+'</td><td class="r"><button class="btn-p btn-red inl" data-act="reasign" data-b="'+x.b.id+'" data-c="'+x.cid+'" data-at="'+x.at+'" data-m="No se presentó a la cita">Reasignar</button></td></tr>').join('')+'</tbody></table></div></div>':'')+
   (exp.length?'<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Alertas · vencieron sin cubrir</h2><span class="psect-cnt">'+exp.length+'</span></div>'+bkRows('aex',exp,aExpCard,b=>'<span class="cli-badge off">Vencido</span>',()=>true)+'</div>':'')+
@@ -942,11 +943,12 @@ async function exportXLSX(){
 }
 
 /* ===== detail ===== */
+const cargaHtml=b=>b.carga?'<div class="muted" style="font-size:13px"><span class="tag">Cargado por coordinación</span> '+(b.carga.mailAt?'correo recibido '+fmt(b.carga.mailAt)+' · ':'')+'cargado '+fmt(b.createdAt)+(b.carga.mail?' · '+esc(b.carga.mail):'')+'</div>':'';
 function detail(id){
   const b=B(id), r=ui.role;
   const isAdmin=OPS(r);
   const body='<div class="sh-h"><div><span class="flbl">'+(r==='cliente'?'Transportista: DP World':'Booking')+'</span><h3 class="mtitle">'+esc(b.ref)+'</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>'+
-  '<div class="sh-b"><div class="bk" style="box-shadow:none">'+windows(b)+'<div class="bk-main">'+idRow(b,stagePill(b,r))+bar(b)+'<div><span class="flbl">Documentos</span>'+docsHtml(b)+'</div></div></div>'+
+  '<div class="sh-b"><div class="bk" style="box-shadow:none">'+windows(b)+'<div class="bk-main">'+idRow(b,stagePill(b,r))+cargaHtml(b)+bar(b)+'<div><span class="flbl">Documentos</span>'+docsHtml(b)+'</div></div></div>'+
   (r!=='transportista'?cargoHtml(b):'')+
   '<div class="tw"><table class="t"><thead><tr><th>#</th><th>Contenedor</th><th>Estado</th><th>Chofer</th><th>Placa</th>'+(isAdmin?'<th>Transportista real</th>':'')+'<th>Sello</th><th>Pruebas</th></tr></thead><tbody>'+
   b.containers.map(c=>'<tr><td class="num">'+c.seq+'</td><td class="mono">'+(esc(c.number)||'<span class="muted">Por asignar</span>')+'</td><td>'+(isAdmin?'<select data-act="fix" data-b="'+b.id+'" data-c="'+c.id+'" aria-label="Corregir estado">'+ST.map(s=>'<option value="'+s.k+'"'+(s.k===c.status?' selected':'')+'>'+esc(s.l)+'</option>').join('')+'</select>':(r==='cliente'&&IDX[c.status]<=1?'<span class="cli-badge wait">Programando</span>':statusPill(c.status,c,b)))+'</td>'+
@@ -960,12 +962,20 @@ function detail(id){
 
 /* ===== forms ===== */
 function toLocalInput(t){const d=new Date(t-new Date(t).getTimezoneOffset()*MIN);return d.toISOString().slice(0,16);}
+function nbOrigen(){
+  const prev=document.getElementById('ncli'),cli=prev?prev.value:(state.clients[0]||{}).id,at=document.getElementById('nmailAt');
+  return '<fieldset><legend>Origen · correo del cliente</legend><div class="fgrid">'+
+   '<label class="f"><span class="flbl">Cliente</span><select class="fin" id="ncli">'+state.clients.filter(c=>c.active!==false).map(c=>'<option value="'+c.id+'"'+(c.id===cli?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label>'+
+   '<label class="f"><span class="flbl">Llegada del correo</span><input class="fin" type="datetime-local" id="nmailAt" value="'+(at?at.value:toLocalInput(Date.now()))+'"></label></div>'+
+   '<label class="f"><span class="flbl">Correo del cliente (PDF, .eml o foto)</span><input class="fin" type="file" id="nmail" accept=".pdf,application/pdf,.eml,message/rfc822,.msg,image/*"></label>'+
+   '<p class="muted" style="margin:0;font-size:13px">El booking queda marcado «Cargado por coordinación» y el cliente lo ve en su tablero.</p></fieldset>';
+}
 function newBooking(tipo){
-  const base=D('2026-10-16T07:00:00-05:00')+SHIFT,imp=tipo==='impo';
-  const head='<div class="sh-h"><div><span class="flbl">'+esc(CL(ui.client).name)+'</span><h3 class="mtitle">Nuevo booking Last Mile</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>';
+  const base=D('2026-10-16T07:00:00-05:00')+SHIFT,imp=tipo==='impo',co=OPS(ui.role),orig=co?nbOrigen():'';
+  const head='<div class="sh-h"><div><span class="flbl">'+(co?'Cargado por coordinación':esc(CL(ui.client).name))+'</span><h3 class="mtitle">Nuevo booking Last Mile</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>';
   const tabs='<div class="htabs nb-tipo" role="group" aria-label="Tipo de operación">'+[['expo','Exportación'],['impo','Importación']].map(x=>'<button type="button" class="htab'+((imp?'impo':'expo')===x[0]?' active':'')+'" data-act="nbTipo" data-v="'+x[0]+'" aria-pressed="'+((imp?'impo':'expo')===x[0])+'">'+x[1]+'</button>').join('')+'</div>';
   const foot='<div class="sh-f"><button class="btn-p btn-navy inl" data-act="close">Cancelar</button><button class="btn-p btn-green inl" data-act="submitNew">Enviar booking</button></div>';
-  if(imp){openModal(head+'<form class="sh-b form" id="nbForm" data-tipo="impo" novalidate>'+tabs+
+  if(imp){openModal(head+'<form class="sh-b form" id="nbForm" data-tipo="impo" novalidate>'+tabs+orig+
    '<fieldset><legend>Ventanas</legend><div class="fgrid">'+
     '<label class="f"><span class="flbl">Disponible en puerto desde</span><input class="fin" type="datetime-local" id="pf" required value="'+toLocalInput(base)+'"></label>'+
     '<label class="f"><span class="flbl">Almacenaje libre en puerto hasta</span><input class="fin" type="datetime-local" id="pt" required value="'+toLocalInput(base+53*HOUR)+'"></label>'+
@@ -989,7 +999,7 @@ function newBooking(tipo){
     '<div class="abox inf"><div>La recepción detallada por SKU sigue en el WMS. Last Mile coordina el transporte y da visibilidad.</div></div></fieldset>'+
    '<div class="abox inf"><div>Al enviar, el booking se publica '+(state.settings.mode==='directo'?'directo a nuestro proveedor de transporte':'a los transportistas')+'. El retiro en puerto se habilita cuando estén listas la liberación de la naviera y el levante.</div></div><div class="err" id="nbErr"></div></form>'+foot,false);return;}
   openModal(head+
-  '<form class="sh-b form" id="nbForm" data-tipo="expo" novalidate>'+tabs+
+  '<form class="sh-b form" id="nbForm" data-tipo="expo" novalidate>'+tabs+orig+
   '<fieldset><legend>Ventanas</legend><div class="fgrid">'+
    '<label class="f"><span class="flbl">Retiro vacío desde</span><input class="fin" type="datetime-local" id="pf" required value="'+toLocalInput(base)+'"></label>'+
    '<label class="f"><span class="flbl">Retiro vacío hasta</span><input class="fin" type="datetime-local" id="pt" required value="'+toLocalInput(base+29*HOUR)+'"></label>'+
@@ -1025,22 +1035,27 @@ async function submitNew(){
   if(df<pf){err.textContent=imp?'La devolución no puede empezar antes del retiro en puerto.':'La entrega lleno no puede empezar antes del retiro de vacío.';return;}
   const nums=imp?v('cnums').split(/\n+/).map(x=>x.trim().toUpperCase()).filter(Boolean):[];
   if(nums.length>qty){err.textContent='Hay '+nums.length+' números de contenedor para una cantidad de '+qty+'.';return;}
+  const co=!!document.getElementById('ncli'),mail=co?(document.getElementById('nmail').files||[])[0]:null,mailAt=co?new Date(v('nmailAt')).getTime():null;
+  if(co&&!v('ncli')){err.textContent='Elige el cliente del correo.';return;}
+  if(co&&mailAt>Date.now()+5*MIN){err.textContent='La llegada del correo no puede ser futura.';return;}
   const bkPdf=(document.getElementById('dcb').files||[])[0];
   if(bkPdf&&!isPdf(bkPdf)){err.textContent=(imp?'El BL':'El booking')+' debe ser un archivo PDF.';return;}
-  const files=(bkPdf?[bkPdf]:[]).concat(Array.from(document.getElementById('dc').files||[])).filter((f,i,a)=>a.findIndex(x=>x.name===f.name)===i);
+  const files=(mail?[mail]:[]).concat(bkPdf?[bkPdf]:[]).concat(Array.from(document.getElementById('dc').files||[])).filter((f,i,a)=>a.findIndex(x=>x.name===f.name)===i);
   const big=files.find(f=>f.size>MAX_MB*1048576);
   if(big){err.textContent=big.name+' pesa más de '+MAX_MB+' MB.';return;}
   const skus=imp?[]:Array.from(document.querySelectorAll('#skus .skurow')).map(r=>{const i=r.querySelectorAll('input');return {sku:i[0].value.trim(),d:i[1].value.trim(),q:parseInt(i[2].value,10)||0};}).filter(x=>x.sku||x.d);
   const s=state.settings, nav=v('nv');
-  const b={id:uid('b'),clientId:ui.client||'k1',ref:ref,naviera:nav,size:v('sz'),qty:qty,pickFrom:pf,pickTo:pt,pickLoc:v('pl'),delFrom:df,delTo:dt,delLoc:v('dl'),docs:files.map(f=>f.name),cargo:imp?{desc:v('cd'),bultos:parseInt(v('bx'),10)||null,notes:v('cn'),skus:[]}:{desc:v('cd'),skus:skus,notes:v('cn')},createdAt:Date.now(),publishedAt:Date.now(),mode:s.mode,directTo:s.mode==='directo'?s.preferred:null,hidden:[],declines:[],containers:mkContainers(qty,'publicado',null,nav)};
+  const b={id:uid('b'),clientId:co?v('ncli'):(ui.client||'k1'),ref:ref,naviera:nav,size:v('sz'),qty:qty,pickFrom:pf,pickTo:pt,pickLoc:v('pl'),delFrom:df,delTo:dt,delLoc:v('dl'),docs:files.map(f=>f.name),cargo:imp?{desc:v('cd'),bultos:parseInt(v('bx'),10)||null,notes:v('cn'),skus:[]}:{desc:v('cd'),skus:skus,notes:v('cn')},createdAt:Date.now(),publishedAt:Date.now(),mode:s.mode,directTo:s.mode==='directo'?s.preferred:null,hidden:[],declines:[],containers:mkContainers(qty,'publicado',null,nav)};
   if(imp){b.tipo='impo';b.aduana={resp:v('adr'),bl:null,lev:null};b.containers.forEach((c,i)=>{if(nums[i])c.number=nums[i];});}
   b.containers.forEach(c=>stamp(c,'publicado',b.publishedAt));
+  if(co)b.carga={por:ui.role,u:ui.user,mailAt:isNaN(mailAt)?null:mailAt,mail:mail?mail.name:null};
   let saved=true;
   try{await Promise.all(files.map(f=>FILES.put(b.id+'/'+f.name,f)));}catch(e){saved=false;}
   state.bookings.push(b);
-  log(CL(b.clientId).short+' creó '+(imp?'importación ':'')+ref+' · '+qty+' × '+b.size+' · '+(b.mode==='directo'?'directo a '+CN[b.directTo]:'publicado abierto'));
+  log((co?quien()+' cargó para '+CL(b.clientId).short+' ':CL(b.clientId).short+' creó ')+(imp?'importación ':'')+ref+' · '+qty+' × '+b.size+' · '+(b.mode==='directo'?'directo a '+CN[b.directTo]:'publicado abierto'));
   notify((b.mode==='directo'?[b.directTo]:ACT().map(c=>c.id)).concat('coord','admin'),(imp?'Nueva importación ':'Nuevo booking Last Mile ')+ref,qty+' × '+b.size+' · '+(imp?'retiro lleno en '+b.pickLoc+' desde ':'retiro desde ')+fmt(pf),b.id);
-  closeModal();commit();toast('Booking '+ref+' recibido. DP World está programando el transporte.');
+  if(co)notify([b.clientId],'Booking recibido '+ref,'Coordinación cargó tu '+(imp?'importación':'booking')+' desde tu correo · '+qty+' × '+b.size,b.id);
+  closeModal();commit();toast(co?'Booking '+ref+' cargado para '+CL(b.clientId).short+'.':'Booking '+ref+' recibido. DP World está programando el transporte.');
   if(!saved)toast('Este navegador no permitió guardar los adjuntos.',true);
 }
 /* ===== cancelaciones e incidencias ===== */
