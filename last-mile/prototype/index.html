@@ -152,6 +152,11 @@ function migrate(){
 function syncRef(){CARRIERS=state.carriers;CN=Object.fromEntries(CARRIERS.map(c=>[c.id,c.name]));USERS=Object.fromEntries(state.users.map(x=>[x.u,x]));}
 const SECTIONS={cliente:[['main','Bookings Last Mile'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['config','Configuración']],ventas:[['cotiz','Cotizaciones'],['emb','Embarques'],['config','Configuración']],opsff:[['emb','Embarques'],['cotiz','Cotizaciones'],['bit','Bitácora'],['config','Configuración']],transportista:[['main','Bookings Last Mile'],['cal','Calendario'],['config','Configuración']],bodega:[['main','Bookings Last Mile'],['cal','Calendario'],['rampas','Rampas'],['emb','Llegadas internacionales'],['bit','Bitácora'],['config','Configuración']],admin:[['main','Panel'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']]};
 
+/* Módulos activos: Last Mile siempre; Freight Forwarding (cotizaciones y embarques) se puede apagar en Configuración */
+const FF_SECS=['cotiz','emb'],FF_ROLES=['ventas','opsff'],FF_NT=['c_cot','c_eta','c_emb','c_tramo','f_sol','f_resp','f_dec','f_acc'];
+const ffOn=()=>!(state&&state.settings&&state.settings.mods&&state.settings.mods.ff===false);
+const secsDe=r=>(SECTIONS[r]||[]).filter(x=>ffOn()||FF_SECS.indexOf(x[0])<0);
+
 /* Control de Rampas (bodega CLP): estados de la operación SALIDA mientras el contenedor está en bodega */
 const RAMPS=6, BUFFER=16;
 const RST={
@@ -436,7 +441,7 @@ function attention(){
   return a;
 }
 function renderRoles(){
-  const secs=SECTIONS[ui.role]||[], nav=document.getElementById('roles');
+  const secs=secsDe(ui.role), nav=document.getElementById('roles');
   const qn=st=>misQ().filter(q=>st.indexOf(qSt(q))>=0).length,sAtt=()=>state.ships.filter(s=>!ffDone(s)&&(ffLate(s)||ffStale(s))).length;
   const badge={bodega:{rampas:cola().length,cal:sinTurno().length},transportista:{cal:sinCita().length},admin:{main:attention().admin,cotiz:qn(['solicitada'])},cliente:{cotiz:qn(['cotizada','info'])},ventas:{cotiz:qn(['solicitada','cotizando'])},opsff:{emb:sAtt()+state.ships.filter(s=>s.pend&&!ffStale(s)).length}}[ui.role]||{};
   nav.hidden=true;
@@ -1229,7 +1234,7 @@ const NT=[
  ['f_resp','Respuestas del cliente','Cuando completa los datos que pediste.',['ventas'],/^El cliente respondió/],
  ['f_dec','Decisión del cliente','Cotización aceptada o no aceptada.',['ventas'],/^Cotización (aceptada|no aceptada)/],
  ['f_acc','Cotizaciones aceptadas','Listas para crear el embarque.',['opsff'],/^Cotización aceptada/]];
-const ntDe=r=>NT.filter(x=>x[3].indexOf(r)>=0);
+const ntDe=r=>NT.filter(x=>x[3].indexOf(r)>=0&&(ffOn()||FF_NT.indexOf(x[0])<0));
 const ntKey=(r,t)=>(ntDe(r).find(x=>x[4].test(t))||[])[0];
 const ntOn=(u,k)=>!k||!((USERS[u]||{}).notif||{})[k];   // se guardan solo los apagados
 function ntLista(){
@@ -1403,6 +1408,9 @@ function vConfig(){
    (ntDe(ui.role).length?'<div class="panel"><h2 class="psect-title">Notificaciones</h2><p class="muted" style="margin:0;font-size:13px">Elige qué avisos te llegan. Para recibirlos en este dispositivo, actívalos también en el menú, en Notificaciones'+(pushOn()?' (ya están activas aquí).':'.')+'</p>'+ntLista()+'</div>':'');
   if(adm)h+='<div class="panel"><h2 class="psect-title">Contactos de WhatsApp</h2><p class="muted" style="margin:0;font-size:13px">Aparecen en el botón verde flotante de todas las pantallas. Pon un número con código de país o el enlace de invitación de un grupo (WhatsApp → grupo → Invitar mediante enlace). Coordinación también se usa en la caja de contacto del transportista.</p>'+
    '<div class="fgrid">'+WA.map(x=>'<label class="f"><span class="flbl">'+x[1]+'</span><input class="fin" type="text" inputmode="url" autocapitalize="none" data-act="waSet" data-k="'+x[0]+'" value="'+esc(waNum(x[0]))+'" placeholder="+507 6000-0000 o https://chat.whatsapp.com/…"></label>').join('')+'</div></div>';
+  if(adm)h+='<div class="panel"><h2 class="psect-title">Módulos activos</h2><p class="muted" style="margin:0;font-size:13px">Last Mile siempre está encendido. Apaga Freight Forwarding para usar la app solo como Last Mile y coordinación de transporte: se ocultan Cotizaciones y Embarques en todos los perfiles y Ventas FF y Operaciones FF no pueden entrar. Los datos se conservan.</p>'+
+   '<div class="mods"><div class="mod"><div><b>Last Mile</b><span class="muted">Bookings, transporte, plazos, calendario, reportes</span></div><span class="cli-badge on">Siempre encendido</span></div>'+
+   '<div class="mod"><div><b>Freight Forwarding</b><span class="muted">Cotizaciones y embarques internacionales</span></div><button type="button" class="btn-p '+(ffOn()?'btn-red':'btn-green')+' inl" data-act="modFF" aria-pressed="'+ffOn()+'">'+(ffOn()?'Apagar':'Encender')+'</button></div></div></div>';
   if(adm)h+=usoPanel();
   if(adm)h+='<div class="panel"><div class="cfg-head"><div class="htabs" role="tablist" aria-label="Administración">'+Object.keys(KINDS).map(k=>'<button class="htab'+(tab===k?' active':'')+'" role="tab" aria-selected="'+(tab===k)+'" data-act="cfgTab" data-v="'+k+'">'+KINDS[k].t+' <span class="psect-cnt">'+cfgList(k).length+'</span></button>').join('')+'</div>'+
    '<button class="btn-p btn-green inl" data-act="cfgEdit" data-k="'+tab+'">+ Nuevo '+KINDS[tab].one+'</button></div>'+cfgTable(tab)+
@@ -2068,7 +2076,7 @@ function render(){
   lg.hidden=!!ui.auth;
   document.getElementById('waFab').hidden=!ui.auth;if(!ui.auth)waMenu(false);
   if(!ui.auth){lgPlay();document.getElementById('lg-demo').innerHTML=state.users.filter(x=>x.active!==false).map(x=>x.u).map(u=>'<button type="button" class="hdr-logout" data-act="demo" data-u="'+u+'">'+u+'</button>').join('');return;}
-  if(!(SECTIONS[ui.role]||[]).some(x=>x[0]===ui.sec))ui.sec=((SECTIONS[ui.role]||[])[0]||['main'])[0];
+  if(!secsDe(ui.role).some(x=>x[0]===ui.sec))ui.sec=(secsDe(ui.role)[0]||['main'])[0];
   applyTheme();
   const tb=document.getElementById('themeBtn'),lt=theme()==='light';
   tb.textContent=lt?'Oscuro':'Claro';
@@ -2165,6 +2173,7 @@ document.addEventListener('click',e=>{
    case 'seal':advForm(t.dataset.b,t.dataset.c,'bodega');break;
    case 'doc':downloadDoc(t.dataset.k,t.dataset.n,t.dataset.r);break;
    case 'rp':ui.rp=t.dataset.v;save();render();break;
+   case 'modFF':{state.settings.mods=state.settings.mods||{};const on=!ffOn();state.settings.mods.ff=on;log('Módulos: Freight Forwarding '+(on?'encendido':'apagado'));save();render();toast(on?'Cotizaciones y embarques encendidos.':'Modo Last Mile: cotizaciones y embarques apagados.');break;}
    case 'usoDias':ui.usoDias=+t.dataset.v;save();render();break;
    case 'usoXlsx':usoXlsx();break;
    case 'xlsx':exportXLSX();break;
@@ -2257,7 +2266,7 @@ document.getElementById('lgForm').addEventListener('submit',e=>{
   e.preventDefault();
   const u=document.getElementById('lg-user').value.trim().toLowerCase(),pw=document.getElementById('lg-pass').value,err=document.getElementById('lg-err'),usr=USERS[u];
   const emp=usr&&(usr.role==='cliente'?CL(usr.client):usr.role==='transportista'?state.carriers.find(c=>c.id===usr.carrier):{});
-  const msg=!usr||usr.pass!==pw?'Usuario o contraseña incorrectos':usr.active===false?'Este usuario está dado de baja. Contacta a DP World.':!emp||emp.active===false?'Tu empresa está dada de baja. Contacta a DP World.':'';
+  const msg=!usr||usr.pass!==pw?'Usuario o contraseña incorrectos':usr.active===false?'Este usuario está dado de baja. Contacta a DP World.':!emp||emp.active===false?'Tu empresa está dada de baja. Contacta a DP World.':!ffOn()&&FF_ROLES.indexOf(usr.role)>=0?'Cotizaciones y embarques están apagados en esta app. Pide a DP World que los encienda.':'';
   if(msg){err.textContent=msg;err.classList.add('show');return;}
   err.classList.remove('show');
   Object.assign(ui,{auth:true,user:u,role:usr.role,carrier:usr.carrier||ui.carrier,client:usr.client||null,sec:'main'});usoIngreso(u);
