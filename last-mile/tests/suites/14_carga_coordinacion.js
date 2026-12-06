@@ -24,7 +24,7 @@ module.exports={nombre:'Carga de bookings por coordinación',async run({browser,
   ok(b&&b.docs.includes('correo_cernac.pdf'),'el correo queda entre los documentos');
   ok(s.log.some(l=>/Coordinación cargó para .* HLCU MAIL0001/.test(l.t)&&l.u==='coordina'),'bitácora: Coordinación cargó');
   // tableros
-  await L.salir(p);await L.login(p,'admin');
+  await L.salir(p);await L.login(p,'admin');await L.sec(p,'main');
   ok(await p.evaluate(r=>document.body.textContent.includes(r),'HLCU MAIL0001'),'aparece en el tablero de DP World');
   await L.salir(p);await L.login(p,'costa');
   ok(await p.evaluate(r=>document.body.textContent.includes(r),'HLCU MAIL0001'),'aparece al transportista');
