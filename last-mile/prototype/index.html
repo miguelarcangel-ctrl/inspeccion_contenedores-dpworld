@@ -393,8 +393,92 @@ function seedHistory(now,cargos){
   return out;
 }
 
-function save(){try{usoMarca();localStorage.setItem(KEY,JSON.stringify({state:state,ui:ui}));}catch(e){}}
-function load(){try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&r.state&&r.state.bookings){state=r.state;state.hist=state.hist||[];state.incid=state.incid||[];state.settings.auto=state.settings.auto||{on:true,perf:95,revert:15,noShowH:3,reopenMin:30,tel:'+507 6000-0000'};ui=Object.assign(ui,r.ui||{});ui.open=ui.open||{};ui.secOpen=ui.secOpen||{};}}catch(e){state=null;}if(!state||!state.bookings)state=seed();migrate();}
+/* ===== ESPACIO (L13) · formato guardado =====
+   En memoria el estado está completo; se guarda compacto y se lee completo otra vez:
+   - ids en lugar de copias: chofer y camión se guardan por su id de la flota (el nombre y la placa se leen de ahí);
+   - sin vacíos: no se guardan null, textos vacíos ni listas u objetos vacíos;
+   - fechas en milisegundos enteros;
+   - pruebas con el nombre de archivo y el responsable por defecto se guardan solo con su tipo.
+   Este formato es el que luego usa el servidor (L14). Las pruebas lo leen con DPB_formato.unpack. */
+const FMT=(()=>{
+  const vacio=v=>v===null||v===undefined||v===''||(Array.isArray(v)&&!v.length)||(!!v&&typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length);
+  const limpia=o=>{Object.keys(o).forEach(k=>{const v=o[k];if(typeof v==='number'&&v>1e11&&v%1)o[k]=Math.round(v);else if(vacio(v))delete o[k];});return o;};
+  // dentro del contenedor la limpieza llega a todos los niveles (bodega, cita, turno, recepción, inconvenientes)
+  const honda=v=>{if(Array.isArray(v))return v.map(honda);if(v&&typeof v==='object'){const o={};Object.keys(v).forEach(k=>{const x=honda(v[k]);if(!vacio(x))o[k]=x;});return o;}return typeof v==='number'&&v>1e11&&v%1?Math.round(v):v;};
+  const prNom=(c,t)=>String(t).replace(/\W+/g,'_')+'_'+String(c.number||c.seq).replace(/\W/g,'')+'.pdf';
+  const prBy=t=>/EIR/.test(t)?'transportista':'bodega';
+  const T=c=>c.t||{},HORAS=[[['ret','retiro']],[['ret','transito'],['ent','entregado'],['ent','devuelto']]];
+  const F=s=>(s&&s.flota)||{choferes:[],camiones:[]};
+  const quita=(o,s)=>{const ch=o.driverId&&F(s).choferes.find(x=>x.id===o.driverId),tr=o.truckId&&F(s).camiones.find(x=>x.id===o.truckId);
+    if(ch&&ch.n===o.driver)delete o.driver;if(tr&&tr.placa===o.plate)delete o.plate;};
+  const pon=(o,s)=>{if(o.driverId&&o.driver===undefined){const ch=F(s).choferes.find(x=>x.id===o.driverId);if(ch)o.driver=ch.n;}
+    if(o.truckId&&o.plate===undefined){const tr=F(s).camiones.find(x=>x.id===o.truckId);if(tr)o.plate=tr.placa;}};
+  function packBk(b,s){
+    const o=Object.assign({},b);
+    o.containers=(b.containers||[]).map(c0=>{const c=Object.assign({},c0);
+      if(c.t)c.t=limpia(Object.assign({},c.t));
+      if(c.proofs)c.proofs=c.proofs.map(p=>{const q=limpia(Object.assign({},p));if(q.name===prNom(c,q.type))delete q.name;if(q.by===prBy(q.type))delete q.by;return Object.keys(q).length===1?q.type:q;});
+      if(c.tramos)c.tramos=c.tramos.map((t,i)=>{if(!t)return t;const q=limpia(Object.assign({},t));quita(q,s);
+        HORAS[i].forEach(h=>{if(q[h[0]]&&q[h[0]]===Math.round(T(c)[h[1]]||0))q[h[0]]=1;});return q;});
+      const ult=(c.tramos||[]).filter(t=>t&&t.driverId).pop();
+      if(ult&&c.driverId===ult.driverId&&c.truckId===ult.truckId&&(c.driver===undefined||c.driver===ult.driver)&&(c.plate===undefined||c.plate===ult.plate)){delete c.driverId;delete c.truckId;delete c.driver;delete c.plate;}
+      if(c.bod&&(c.bod.hist||[]).length){const b2=Object.assign({},c.bod),h=b2.hist[b2.hist.length-1];if(b2.estado===h.e&&Math.round(b2.desde||0)===Math.round(h.at||0)){delete b2.estado;delete b2.desde;}c.bod=b2;}
+      quita(c,s);return honda(c);});
+    return limpia(o);
+  }
+  function unpackBk(b,s){
+    b.containers=b.containers||[];['hidden','declines','docs'].forEach(k=>{if(!b[k])b[k]=[];});if(b.directTo===undefined)b.directTo=null;b.alertas=b.alertas||{};
+    b.containers.forEach(c=>{c.t=c.t||{};c.proofs=(c.proofs||[]).map(p=>typeof p==='string'?{type:p}:p);
+      c.proofs.forEach(p=>{if(!p.name)p.name=prNom(c,p.type);if(!p.by)p.by=prBy(p.type);});
+      (c.tramos||[]).forEach((t,i)=>{if(!t)return;(HORAS[i]||[]).forEach(h=>{if(t[h[0]]===1&&c.t[h[1]])t[h[0]]=c.t[h[1]];});pon(t,s);});
+      const ult=(c.tramos||[]).filter(t=>t&&t.driverId).pop();
+      if(ult&&!c.driverId){c.driverId=ult.driverId;c.truckId=ult.truckId;if(ult.driver!==undefined)c.driver=ult.driver;if(ult.plate!==undefined)c.plate=ult.plate;}
+      if(c.bod&&c.bod.hist&&c.bod.hist.length&&!c.bod.estado){const h=c.bod.hist[c.bod.hist.length-1];c.bod.estado=h.e;c.bod.desde=h.at;}
+      pon(c,s);});
+    return b;
+  }
+  return {packBk:packBk,unpackBk:unpackBk,
+    pack:st=>Object.assign({},st,{bookings:st.bookings.map(b=>packBk(b,st)),hist:(st.hist||[]).map(b=>packBk(b,st))}),
+    unpack:st=>{if(!st||!st.bookings)return st;st.bookings.forEach(b=>unpackBk(b,st));(st.hist||[]).forEach(b=>unpackBk(b,st));return st;}};
+})();
+window.DPB_formato={unpack:FMT.unpack,pack:FMT.pack};
+/* Archivo mensual del histórico: cuando los datos guardados pasan de 1 MB, los bookings del histórico de meses
+   cerrados se guardan comprimidos (gzip) en IndexedDB, uno por mes, y salen de los datos. state.arch es el índice.
+   Indicadores los vuelve a leer cuando el período los incluye. */
+const ARCH_UMBRAL=1048576;let ARCH_MEM={},archOcupado=false;
+const mesK=t=>fx(t).slice(0,7);
+const mesIni=m=>Date.UTC(+m.slice(0,4),+m.slice(5,7)-1,1)+5*HOUR,mesFin=m=>Date.UTC(+m.slice(0,4),+m.slice(5,7),1)+5*HOUR;
+async function gz(txt){if(!window.CompressionStream)return new Blob([txt],{type:'application/json'});return new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).blob();}
+async function gunz(bl){if(!bl)return null;if(bl.type==='application/json'||!window.DecompressionStream)return JSON.parse(await bl.text());return JSON.parse(await new Response(bl.stream().pipeThrough(new DecompressionStream('gzip'))).text());}
+async function archLeer(m){
+  if(ARCH_MEM[m])return ARCH_MEM[m];
+  let r=null;try{r=await gunz(await FILES.get('arch/'+m));}catch(e){r=null;}
+  if(r){r.forEach(b=>FMT.unpackBk(b,state));ARCH_MEM[m]=r;}return r;
+}
+async function archTick(force){
+  if(archOcupado||!state)return;
+  if(!force&&JSON.stringify(FMT.pack(state)).length<=ARCH_UMBRAL)return;
+  const cur=mesK(Date.now()),por={};(state.hist||[]).forEach(b=>{const m=mesK(b.pickFrom);if(m<cur)(por[m]=por[m]||[]).push(b);});
+  const meses=Object.keys(por).sort();if(!meses.length)return;
+  archOcupado=true;
+  try{
+    for(const m of meses){
+      const prev=(await archLeer(m))||[],todo=prev.concat(por[m]),txt=JSON.stringify(todo.map(b=>FMT.packBk(b,state))),bl=await gz(txt);
+      await FILES.put('arch/'+m,bl);ARCH_MEM[m]=todo;
+      state.arch=state.arch||{};state.arch[m]={n:todo.length,c:todo.reduce((n,b)=>n+b.containers.length,0),kb:Math.max(1,Math.round(bl.size/1024)),sin:Math.round(txt.length/1024),at:Date.now()};
+      state.hist=state.hist.filter(b=>por[m].indexOf(b)<0);
+    }
+    log('Histórico archivado y comprimido en este equipo: '+meses.join(', '));save();if(ui.auth)render();
+  }catch(e){}finally{archOcupado=false;}
+}
+/* meses archivados que toca un período; los que no están en memoria se leen y se vuelve a pintar */
+function archDe(r){
+  const ms=Object.keys(state.arch||{}).filter(m=>mesFin(m)>r[0]&&mesIni(m)<r[1]),falta=ms.filter(m=>!ARCH_MEM[m]);
+  if(falta.length)Promise.all(falta.map(archLeer)).then(()=>{if(ui.auth&&ui.sec==='reportes')render();});
+  return {ms:ms,falta:falta,bks:ms.flatMap(m=>ARCH_MEM[m]||[])};
+}
+function save(){try{const P=FMT.pack(state),n=JSON.stringify(P).length;usoMarca(n);localStorage.setItem(KEY,JSON.stringify({state:P,ui:ui}));if(n>ARCH_UMBRAL&&!archOcupado)setTimeout(archTick,0);}catch(e){}}
+function load(){try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&r.state&&r.state.bookings){state=FMT.unpack(r.state);state.hist=state.hist||[];state.incid=state.incid||[];state.settings.auto=state.settings.auto||{on:true,perf:95,revert:15,noShowH:3,reopenMin:30,tel:'+507 6000-0000'};ui=Object.assign(ui,r.ui||{});ui.open=ui.open||{};ui.secOpen=ui.secOpen||{};}}catch(e){state=null;}if(!state||!state.bookings)state=seed();migrate();}
 function log(t,refs){state.log.unshift({at:Date.now(),t:t,u:ui.auth?ui.user:'',r:ui.auth?ui.role:'',refs:(refs||[]).filter(Boolean)});state.log=state.log.slice(0,3000);}
 const numsDe=cs=>cs.map(c=>c.number).filter(Boolean);
 
@@ -939,7 +1023,7 @@ function rango(){
 }
 function periodo(){return rango()[0];}
 const perTxt=()=>ui.rp==='rango'?'Del '+(ui.rpDe||'inicio')+' al '+(ui.rpA||'hoy'):(PERIODOS.find(p=>p[0]===ui.rp)||[])[1];
-const bksEn=r=>state.bookings.concat(state.hist||[]).filter(b=>b.pickFrom>=r[0]&&b.pickFrom<r[1]);
+const bksEn=r=>state.bookings.concat(state.hist||[]).concat(archDe(r).bks).filter(b=>b.pickFrom>=r[0]&&b.pickFrom<r[1]);
 const docAt=v=>v&&typeof v==='object'&&v.at?v.at:null;
 /* una fila por contenedor, con sus mediciones {ev: se puede medir, ok: cumple} */
 function rpRows(r){
@@ -1059,7 +1143,8 @@ function vReportes(){
    '<div class="htabs ix-tabs" role="tablist" aria-label="Indicadores">'+IX_TABS.map(x=>'<button class="htab'+(tab===x[0]?' active':'')+'" role="tab" aria-selected="'+(tab===x[0])+'" data-act="ix" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>'+
    '<div class="htabs rp-per" role="group" aria-label="Período">'+PERIODOS.map(p=>'<button class="htab'+(ui.rp===p[0]?' active':'')+'" data-act="rp" data-v="'+p[0]+'" aria-pressed="'+(ui.rp===p[0])+'">'+p[1]+'</button>').join('')+
    (ui.rp==='rango'?'<label class="rp-f">Desde <input class="fin" type="date" id="rpDe" value="'+esc(ui.rpDe||'')+'"></label><label class="rp-f">Hasta <input class="fin" type="date" id="rpA" value="'+esc(ui.rpA||'')+'"></label>':'')+
-   '<span class="muted rp-cnt" id="rpCnt" data-n="'+tot+'">'+nb+' bookings · '+tot+' contenedores · '+teus+' TEU</span></div>';
+   '<span class="muted rp-cnt" id="rpCnt" data-n="'+tot+'">'+nb+' bookings · '+tot+' contenedores · '+teus+' TEU</span></div>'+
+   (()=>{const A=archDe(rango());return A.ms.length?'<p class="muted rp-note" id="rpArch">'+(A.falta.length?'Leyendo '+A.falta.length+' mes'+(A.falta.length>1?'es':'')+' del histórico archivado…':'Incluye '+A.ms.length+' mes'+(A.ms.length>1?'es':'')+' del histórico archivado.')+'</p>':'';})();
   let body='';
   const kp=x=>'<div class="sec"><div class="rp-kpis">'+x+'</div></div>';
   const incT=tileN('inc',D.inc.v===null?'—':fmtN(D.inc.v),D.inc.n+' en '+tot+' contenedores');
@@ -1604,9 +1689,9 @@ const USO_UMBRAL=4*1048576;
 const usoKb=b=>b>=1048576?(b/1048576).toFixed(2)+' MB':Math.max(0,Math.round(b/1024))+' KB';
 const usoBytes=o=>new Blob([JSON.stringify(o===undefined?null:o)]).size;
 const usoDia=t=>fx(t||Date.now()).slice(0,10);
-function usoMarca(){
+function usoMarca(n){
   if(!state)return;const u=state.uso=state.uso||{serie:{},ing:{}};u.serie=u.serie||{};
-  const d=usoDia(),b=JSON.stringify(state).length,x=u.serie[d]=u.serie[d]||{b:0,g:0};x.b=Math.max(x.b,b);x.g++;
+  const d=usoDia(),b=n||JSON.stringify(FMT.pack(state)).length,x=u.serie[d]=u.serie[d]||{b:0,g:0};x.b=Math.max(x.b,b);x.g++;
   const ks=Object.keys(u.serie).sort();ks.slice(0,Math.max(0,ks.length-90)).forEach(k=>delete u.serie[k]);
 }
 function usoIngreso(u){
@@ -1614,14 +1699,14 @@ function usoIngreso(u){
   const x=U.ing[u]=U.ing[u]||{at:0,celular:0,tablet:0,pc:0};x.at=Date.now();x[dev]=(x[dev]||0)+1;
   tutAuto();
 }
-function usoAviso(){if(ui.role!=='admin')return;const b=usoBytes(state);if(b>0.7*USO_UMBRAL)toast('Los datos ocupan '+usoKb(b)+' de 4 MB. Revisa Configuración → Uso de la app.',b>0.9*USO_UMBRAL);}
-const USO_BLOQ={bookings:'Bookings Last Mile y contenedores',hist:'Histórico para reportes',log:'Bitácora',incid:'Incidencias',confs:'Confirmaciones de transportistas',quotes:'Cotizaciones',ships:'Embarques',notifs:'Notificaciones',users:'Usuarios',carriers:'Transportistas',clients:'Clientes',settings:'Ajustes',uso:'Uso de la app'};
+function usoAviso(){if(ui.role!=='admin')return;const b=usoBytes(FMT.pack(state));if(b>0.7*USO_UMBRAL)toast('Los datos ocupan '+usoKb(b)+' de 4 MB. Revisa Configuración → Uso de la app.',b>0.9*USO_UMBRAL);}
+const USO_BLOQ={bookings:'Bookings Last Mile y contenedores',hist:'Histórico para reportes',arch:'Índice del histórico archivado',log:'Bitácora',incid:'Incidencias',confs:'Confirmaciones de transportistas',quotes:'Cotizaciones',ships:'Embarques',notifs:'Notificaciones',users:'Usuarios',carriers:'Transportistas',clients:'Clientes',settings:'Ajustes',uso:'Uso de la app'};
 let usoArch=null;
-function usoArchivos(){if(usoArch!==null||!(navigator.storage&&navigator.storage.estimate))return;usoArch=-1;navigator.storage.estimate().then(e=>{usoArch=Math.max(0,(e.usage||0)-usoBytes({state:state,ui:ui}));const el=document.getElementById('usoArch');if(el)el.textContent=usoKb(usoArch);}).catch(()=>{});}
+function usoArchivos(){if(usoArch!==null||!(navigator.storage&&navigator.storage.estimate))return;usoArch=-1;navigator.storage.estimate().then(e=>{usoArch=Math.max(0,(e.usage||0)-usoBytes({state:FMT.pack(state),ui:ui}));const el=document.getElementById('usoArch');if(el)el.textContent=usoKb(usoArch);}).catch(()=>{});}
 function usoDatos(){
-  const dias=ui.usoDias||30,desde=Date.now()-dias*DAY,d7=Date.now()-7*DAY,total=usoBytes(state);
-  const bloques=Object.keys(state).map(k=>({k:k,b:usoBytes(state[k])})).filter(x=>x.b>8).sort((a,b)=>b.b-a.b);
-  const bk=state.bookings.map(b=>({b:b,s:usoBytes(b)})).sort((a,b)=>b.s-a.s);
+  const P=FMT.pack(state),dias=ui.usoDias||30,desde=Date.now()-dias*DAY,d7=Date.now()-7*DAY,total=usoBytes(P),completo=usoBytes(state);
+  const bloques=Object.keys(P).map(k=>({k:k,b:usoBytes(P[k])})).filter(x=>x.b>8).sort((a,b)=>b.b-a.b);
+  const bk=state.bookings.map((b,i)=>({b:b,s:usoBytes(P.bookings[i])})).sort((a,b)=>b.s-a.s);
   const serie=Object.keys((state.uso||{}).serie||{}).sort().map(k=>({dia:k,b:state.uso.serie[k].b,g:state.uso.serie[k].g}));
   let porDia=null,semanas=null;
   if(serie.length>=2){const a=serie[0],z=serie[serie.length-1],dd=Math.max(1,(Date.parse(z.dia)-Date.parse(a.dia))/DAY);porDia=(z.b-a.b)/dd;if(porDia>0)semanas=Math.max(0,(USO_UMBRAL-total)/porDia/7);}
@@ -1633,7 +1718,7 @@ function usoDatos(){
     if(!c.number)o.num++;if(!c.driver||!c.plate)o.cho++;if(!(c.proofs||[]).some(p=>/EIR/.test(p.type)))o.eir++;
     if(!isImpo(b)&&IDX[c.status]>=IDX.transito&&!c.seal)o.sel++;});});
   const calL=Object.keys(cal).map(k=>{const o=cal[k];return Object.assign(o,{pct:o.n?Math.round(100-(o.num+o.cho+o.eir)/(o.n*3)*100):100});}).sort((a,b)=>a.pct-b.pct);
-  return {dias:dias,total:total,bloques:bloques,bk:bk,serie:serie,porDia:porDia,semanas:semanas,usuarios:usuarios,cal:calL};
+  return {completo:completo,dias:dias,total:total,bloques:bloques,bk:bk,serie:serie,porDia:porDia,semanas:semanas,usuarios:usuarios,cal:calL};
 }
 function usoPanel(){
   const U=usoDatos(),pct=U.total/USO_UMBRAL*100,lv=pct>=90?'bad':pct>=70?'warn':'ok',fh=t=>t?fmt(t):'—';
@@ -1645,6 +1730,9 @@ function usoPanel(){
    '<div class="uso-bar"><div class="uso-fill '+lv+'" style="width:'+Math.min(100,Math.max(1,pct))+'%"></div></div>'+
    '<p class="muted uso-s">'+(U.porDia==null?'Crecimiento: se calcula con los guardados de los próximos días.':U.porDia<=0?'Sin crecimiento en el período.':'Crece '+usoKb(U.porDia)+' por día'+(U.semanas!=null?' · al ritmo actual llega al umbral en <b>'+(U.semanas>520?'más de 10 años':Math.round(U.semanas)+' semanas')+'</b>':'')+'.')+
    ' Archivos adjuntos (PDF y fotos de EIR) en este dispositivo: <b id="usoArch">'+(usoArch>0?usoKb(usoArch):'—')+'</b>; se guardan aparte y no cuentan en los 4 MB.</p>'+
+   '<p class="muted uso-s" id="usoCompacto">Formato compacto (ids en lugar de copias, sin vacíos): ahorra <b>'+usoKb(U.completo-U.total)+'</b> frente a guardar todo completo ('+Math.round((1-U.total/Math.max(1,U.completo))*100)+'% menos).</p>'+
+   (()=>{const A=state.arch||{},ms=Object.keys(A).sort();return '<h3 class="uso-t">Histórico archivado</h3><p class="muted uso-s">Al pasar de '+usoKb(ARCH_UMBRAL)+', el histórico de meses cerrados se guarda comprimido en este equipo y sale de los datos. Indicadores lo vuelve a leer cuando el período lo incluye.</p>'+
+     (ms.length?'<div class="tw"><table class="t" style="min-width:0" id="usoArchT"><thead><tr><th>Mes</th><th class="r">Bookings</th><th class="r">Contenedores</th><th class="r">Sin comprimir</th><th class="r">Comprimido</th></tr></thead><tbody>'+ms.map(m=>'<tr><td>'+m+'</td><td class="r num">'+A[m].n+'</td><td class="r num">'+A[m].c+'</td><td class="r num">'+A[m].sin+' KB</td><td class="r num">'+A[m].kb+' KB</td></tr>').join('')+'</tbody></table></div>':'<p class="muted uso-s">Todavía no hay meses archivados.</p>');})()+
    '<div class="tw"><table class="t" style="min-width:0"><thead><tr><th>Qué pesa más</th><th class="r">Tamaño</th><th class="r">%</th></tr></thead><tbody>'+U.bloques.slice(0,8).map(x=>'<tr><td>'+esc(USO_BLOQ[x.k]||x.k)+'</td><td class="r num">'+usoKb(x.b)+'</td><td class="r num">'+Math.round(x.b/U.total*100)+'%</td></tr>').join('')+'</tbody></table></div>'+
    (U.bk.length?'<div class="tw"><table class="t" style="min-width:0"><thead><tr><th>Bookings más pesados</th><th class="r">Contenedores</th><th class="r">Tamaño</th></tr></thead><tbody>'+U.bk.slice(0,5).map(x=>'<tr><td class="mono">'+esc(x.b.ref)+'</td><td class="r num">'+x.b.containers.length+'</td><td class="r num">'+usoKb(x.s)+'</td></tr>').join('')+'</tbody></table></div>':'')+
    '<h3 class="uso-t">Adopción · últimos '+U.dias+' días</h3>'+
@@ -3056,7 +3144,7 @@ document.addEventListener('click',e=>{
    case 'bulk':{const b=B(t.dataset.b),to=t.dataset.to;const cs=b.containers.filter(c=>c.carrierId===ui.carrier&&c.status===t.dataset.from&&(to!=='transito'||T2(c)));if(!cs.length){toast('Coordinación todavía no asigna el chofer de esos contenedores.',true);break;}
      const sp=stepOf(b,to);cs.forEach(c=>{c.status=to;stamp(c,to);tramoSync(b,c,to);if(sp.proof)c.proofs.push({type:sp.proof,name:sp.proof.replace(/\W+/g,'_')+'_'+c.number.replace(/\W/g,'')+'.pdf',by:'transportista'});});
      log(CN[ui.carrier]+' marcó '+cs.length+' cont. de '+b.ref+' como '+lbl(b,to).toLowerCase(),numsDe(cs));notifyAdv(b,to,cs.length,ui.carrier,cs.length===1?cs[0].number:'');commit();toast(cs.length+' contenedores actualizados a «'+lbl(b,to)+'».');break;}
-   case 'reset':state=seed();migrate();FILES.clear().catch(()=>{});expSeen=new Set();save();closeModal();render();toast('Demo reiniciada con datos de ejemplo.');break;
+   case 'reset':state=seed();migrate();FILES.clear().catch(()=>{});ARCH_MEM={};expSeen=new Set();save();closeModal();render();toast('Demo reiniciada con datos de ejemplo.');break;
   }
 });
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='ch-eir'){chEirSave();return;}if(t.id==='rpDe'||t.id==='rpA'){ui[t.id]=t.value;save();render();return;}if(['bitU','bitD','bitH'].indexOf(t.id)>=0){ui[t.id]=t.value;save();document.getElementById('bitRes').innerHTML=bitRes();return;}if(t.closest&&t.closest('#qfForm')){qVis();}if(t.id==='cf-role'){document.getElementById('cf-emp').innerHTML=empOpts(t.value);document.getElementById('cf-emp-w').hidden=!/cliente|transportista/.test(t.value);}if(t.dataset&&t.dataset.act==='cfgShow'){document.getElementById('cf-pass').type=t.checked?'text':'password';}if(t.id==='rx-o'){document.getElementById('rx-m').innerHTML=MOTIVOS[t.value].map(x=>'<option>'+x+'</option>').join('');}if(t.dataset&&t.dataset.act==='waSet'){const k=t.dataset.k,v=t.value.trim(),c=WA.find(x=>x[0]===k)[1];const ok=!v||waGrupo(v)||(!/[a-z]/i.test(v)&&waIntl(v).length>=10&&waIntl(v).length<=15);if(!ok){toast('Revisa '+c+': pon un celular de WhatsApp (6123-4567 o +507 6123-4567) o el enlace de un grupo (https://chat.whatsapp.com/…).',true);return;}if(v&&!waGrupo(v)){t.value=waFmt(waIntl(v));}const val=t.value.trim();if(k==='coord'){if(!val){toast('Coordinación necesita un número.',true);t.value=waNum(k);return;}state.settings.auto.tel=val;}else state.settings.wa[k]=val;log('WhatsApp de '+c+': '+(v||'sin número'));save();toast('Número de '+c+' guardado.');}});
@@ -3086,7 +3174,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches(
 document.getElementById('lgCh').addEventListener('submit',e=>{e.preventDefault();chLogin();});
 document.getElementById('lgBod').addEventListener('submit',e=>{e.preventDefault();bodLogin();});
 // en vivo: otra pestaña o dispositivo guardó una marca → se toma el estado nuevo sin tocar la sesión de esta
-window.addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const r=JSON.parse(e.newValue);if(r&&r.state&&r.state.bookings){state=r.state;migrate();syncRef();if(ui.auth)render();}}catch(x){}});
+window.addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const r=JSON.parse(e.newValue);if(r&&r.state&&r.state.bookings){state=FMT.unpack(r.state);migrate();syncRef();if(ui.auth)render();}}catch(x){}});
 setInterval(()=>{if(ui.auth&&ui.sec==='vivo'&&document.getElementById('ov').hidden)render();},60000);
 window.addEventListener('online',()=>{if((state.chCola||[]).length){const n=state.chCola.length;state.chCola=[];save();if(ui.auth)render();toast(n+' marca'+(n>1?'s':'')+' enviada'+(n>1?'s':'')+' con la hora real.');}});
 document.getElementById('lgForm').addEventListener('submit',e=>{
@@ -3105,6 +3193,8 @@ document.addEventListener('keydown',e=>{
   if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button][data-act]')){e.preventDefault();e.target.click();return;}if(e.key==='Escape'&&!document.getElementById('ov').hidden){document.getElementById('ov').dataset.detail='';closeModal();}});
 
 load();
+// el histórico archivado de los últimos meses se lee en segundo plano (perfiles y reportes de 90 días)
+setTimeout(()=>{if(state&&state.arch)archDe([Date.now()-100*DAY,Infinity]);archTick();},800);
 ffSync();alertTick(!state.alertInit);state.alertInit=true;save();
 if(/[?&]lista\b/.test(location.search))ui.vista='lista';
 state.bookings.forEach(b=>{if(expired(b))expSeen.add(b.id);});

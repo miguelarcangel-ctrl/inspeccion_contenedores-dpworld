@@ -27,6 +27,7 @@ Si `require('playwright')` no se encuentra, usar `NODE_PATH=/opt/node22/lib/node
 | 21 Avisos, WhatsApp y tutorial | Cada evento llega al perfil correcto y a nadie más (chofer dueño del tramo, bodega, transportista, coordinación, admin en la alerta); centro de avisos; soluciones rápidas de WhatsApp por perfil; tutorial de cada perfil |
 | 22 Indicadores y reportería | Pestañas con un indicador por concepto y su definición; Hoy, 7 y 30 días, mes y rango; valores de un escenario conocido; totales que cuadran con el detalle; reporte del contrato; Excel por bloque |
 | 23 Menú por perfil y celular | Filas del menú por perfil (coordinación ≤ 8, transportista ≤ 4), grupo Ayuda, a 390 px nada se sale ni corta la cinta, subtítulos de una línea, «¿Cómo funciona?» y la cinta del proceso completa en PC |
+| 24 Espacio y archivo del histórico | Formato compacto (ids en lugar de copias, sin vacíos, horas enteras) que se reconstruye sin pérdida; presupuesto de 1000 bytes por contenedor terminado con 100 contenedores de referencia; Uso de la app muestra el ahorro; pasado 1 MB los meses cerrados se archivan comprimidos y Indicadores los sigue contando |
 
 Cómo están hechas: el script de la app vive dentro de una IIFE, así que las pruebas actúan como un usuario (botones con `data-act`, campos del formulario) y leen o preparan datos en `localStorage` (`lib.js`: `act`, `st`, `mod`). Cada tarea nueva del plan agrega su grupo aquí y todo debe quedar en verde antes de fusionar.
 

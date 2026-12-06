@@ -1,6 +1,6 @@
 # Plan de auditoría de eficiencia y optimización: DP Bridge, módulo Last Mile y coordinación de transporte
 
-6-dic-2026 · Aprobado · L0 a L12 hechas
+6-dic-2026 · Aprobado · L0 a L13 hechas
 
 > Este plan junta todo lo hecho hasta hoy en DP Bridge con lo conversado hoy: coordinación de transporte tercerizada, chofer, bodega, documentos y uso de la app. Sigue el formato del *Plan Mejoras Auditoría* de Control de Horas, incluida la optimización de la reportería. Las secciones de diagnóstico dan contexto. Lo que se ejecuta está en **Instrucciones para Claude Code**, al final.
 
@@ -220,7 +220,7 @@ Repositorio: `miguelarcangel-ctrl/inspeccion_contenedores-dpworld`, carpeta `las
 | L10 · Avisos, WhatsApp y tutorial · **hecha** | Catálogo de avisos para coordinación, chofer y bodega: aviso y riesgo al coordinador y al dueño del tramo; alerta también al admin. Contacto "Coordinación de transporte" con el número de la empresa. Tutorial por perfil | 0 | Cada evento llega al perfil correcto y a nadie más; tutorial en cada perfil |
 | L11 · Indicadores y reportería · **hecha** | Pantalla "Indicadores" con pestañas y definiciones únicas (tabla de arriba), filtro Hoy / 7 / 30 días / mes / rango, catálogo de reportes, reporte mensual del contrato de coordinación, Excel por bloque. Retirar "Confirmados ≤ 1 h" | 0 (se calcula) | Los totales cuadran con el detalle de contenedores; cada indicador tiene una línea que lo explica |
 | L12 · Menú por perfil y pulido de celular · **hecha** | Menú propuesto, grupo Ayuda, textos de una línea, capturas a 390 px sin cortes | 0 | Coordinación ≤ 8 filas, transportista ≤ 4 |
-| L13 · Espacio | Regla de presupuesto: ids en lugar de copias, sin vacíos. Archivo mensual del histórico cuando el estado pase de 1 MB. Bytes por PR | Resta | Uso de la app muestra el efecto; prueba de presupuesto con 100 contenedores de referencia |
+| L13 · Espacio · **hecha** | Regla de presupuesto: ids en lugar de copias, sin vacíos. Archivo mensual del histórico cuando el estado pase de 1 MB. Bytes por PR | Resta | Uso de la app muestra el efecto; prueba de presupuesto con 100 contenedores de referencia |
 | L14 · Fase Supabase (aparte) | `api` sobre Supabase: tablas de bookings, contenedores, marcas, flota (cédula cifrada), documentos (Storage), bitácora sin UPDATE ni DELETE, RLS por entidad, hora del servidor, push con la app cerrada (modelo `push-marcaje`), lectura de correos en una fase posterior | Fuera de `localStorage` | Dos teléfonos ven la misma marca en segundos; un chofer no ve los viajes de otro |
 
 Al terminar cada tarea, el PR lleva una captura en celular y otra en PC con datos de prueba y la marca de DP World.
