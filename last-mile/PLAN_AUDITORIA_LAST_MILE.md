@@ -1,6 +1,6 @@
 # Plan de auditoría de eficiencia y optimización: DP Bridge, módulo Last Mile y coordinación de transporte
 
-6-dic-2026 · Aprobado · L0 a L3 hechas
+6-dic-2026 · Aprobado · L0 a L4 hechas
 
 > Este plan junta todo lo hecho hasta hoy en DP Bridge con lo conversado hoy: coordinación de transporte tercerizada, chofer, bodega, documentos y uso de la app. Sigue el formato del *Plan Mejoras Auditoría* de Control de Horas, incluida la optimización de la reportería. Las secciones de diagnóstico dan contexto. Lo que se ejecuta está en **Instrucciones para Claude Code**, al final.
 
@@ -97,10 +97,10 @@ Lo que la frena para el modelo nuevo no es la funcionalidad, sino **quién la op
 
 **Pendiente de decisión del dueño:**
 - **D1. Escena animada del login.** Resuelta: chofer y bodega entran por el login de DP Bridge, que ya tiene su escena.
-- **D2. Lista de documentos.** Propuesta:
+- **D2. Lista de documentos.** Confirmada el 6-dic-2026:
   - Exportación: booking o liberación del vacío, factura y lista de empaque, declaración de exportación o DMC, VGM.
   - Importación: BL liberado (bloquea), levante o DMC (bloquea), factura y lista de empaque.
-- **D3. Horas antes del retiro** para el aviso de documentos (propuesta: 24 h aviso y 6 h riesgo, como los demás plazos).
+- **D3. Horas antes del retiro** para el aviso de documentos (confirmada: 24 h aviso y 6 h riesgo, como los demás plazos).
 
 ## Funcionalidad: brechas frente al modelo nuevo
 
@@ -211,7 +211,7 @@ Repositorio: `miguelarcangel-ctrl/inspeccion_contenedores-dpworld`, carpeta `las
 | L1 · Modo Last Mile (**hecha**: interruptor de módulos; chofer y bodega entran por el mismo login cuando existan sus módulos, L7 y L8) | Interruptor "Módulos activos" (FF encendido o apagado) en Configuración. Login con "Iniciar sesión", "Ingresar como chofer" e "Ingresar como bodega", con la tarjeta de Control de Horas | +0.1 KB | Con FF apagado no aparecen Cotizaciones ni Embarques en ningún perfil |
 | L2 · Perfil Coordinación con autonomía · **hecha** | Rol `coord` vinculado a una o más empresas. Mueve a ese perfil: asignar, reasignar, no-show, vencidos, cancelar. Quita "Por aprobar", "Revertir" y las reglas de aprobación como filtro. El admin queda en consulta | 0 | El coordinador asigna a sí mismo o a otro sin pasos intermedios; nada queda esperando al admin; todo en la bitácora |
 | L3 · Carga de bookings por coordinación · **hecha** | Mismo formulario más "Cliente" y "Correo del cliente" (adjunto). Marca "Cargado por coordinación" con hora de llegada del correo | +0.1 KB por booking | El booking aparece en el tablero del cliente, del transportista y del admin |
-| L4 · Documentos | Lista por booking (D2), pendiente o recibido con adjunto. "Docs n/m" en la tarjeta, caja "Sin documentos", plazo de documentos en `limites()` y bloqueo de retiro si falta uno que bloquea | +0.2 KB por booking | Falta un documento → ámbar y luego rojo; importación sin levante → el chofer ve "Esperando documentos" |
+| L4 · Documentos · **hecha** | Lista por booking (D2), pendiente o recibido con adjunto. "Docs n/m" en la tarjeta, caja "Sin documentos", plazo de documentos en `limites()` y bloqueo de retiro si falta uno que bloquea | +0.2 KB por booking | Falta un documento → ámbar y luego rojo; importación sin levante → el chofer ve "Esperando documentos" |
 | L5 · Flota | En Configuración, "Flota" por transportista. Choferes: nombre, cédula (cifrada en el servidor), celular, licencia y vencimiento, puertos con vencimiento del acceso, activo. Camiones: placa, tipo, medida, seguro y revisión. Al asignar, la lista marca al que no cumple y explica el motivo | +0.3 KB por chofer | No se escribe chofer ni placa a mano en ningún flujo; se ve "Sin acceso a Manzanillo" y "Carnet vencido" |
 | L6 · Tramos y estados | Modelo `c.tramos=[{chofer,camion,desde,hasta,marcas[]}]` más `c.bod={estado,desde,motivo}`. Estados de exportación e importación como en "Alcance". Migración de los datos actuales. Las ventanas y plazos se miden por tramo | ±0 (ids) | Reportes y plazos dan lo mismo que antes en los datos migrados |
 | L7 · Módulo chofer | Entrada por cédula. "Mis viajes" con semáforo. Viaje con la lista de estados, botón del que sigue y "Tengo un inconveniente". Foto del EIR después de cada marca en puerto. Cola sin señal. Fondo pintado por el semáforo | +0.1 KB por marca | Recorrido completo de exportación e importación desde el celular (390 px) sin escribir nada |

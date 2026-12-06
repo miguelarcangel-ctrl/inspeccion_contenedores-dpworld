@@ -1,5 +1,5 @@
 /* Notificaciones por perfil: cada perfil ve solo sus avisos; apagar y encender se guarda por usuario. */
-const N={cernac:8,costa:8,bodega:3,admin:5,coordina:5};
+const N={cernac:8,costa:8,bodega:3,admin:5,coordina:6};
 module.exports={nombre:'Notificaciones por perfil',async run({browser,ok,L}){
   for(const u of Object.keys(N)){
     const p=await L.abrir(browser);await L.login(p,u);await L.sec(p,'config');
