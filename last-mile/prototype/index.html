@@ -128,7 +128,7 @@ const plate=()=>'AK'+(1000+rnd(8999));
 let state, ui={auth:false,user:'',role:'cliente',carrier:'c1',sec:'main',open:{},rp:'90',calW:0,secOpen:{}};
 
 /* sesión: cada usuario activa solo las vistas de su rol */
-const USERS0=[{u:'cernac',role:'cliente',client:'k1',n:'Logística CERNAC'},{u:'bodega',role:'bodega',n:'Bodega CLP'},{u:'costa',role:'transportista',carrier:'c1',n:'Despacho Costa'},{u:'istmo',role:'transportista',carrier:'c2',n:'Despacho Istmo'},{u:'caribe',role:'transportista',carrier:'c3',n:'Despacho Caribe'},{u:'admin',role:'admin',n:'DP World · Admin'},{u:'ventas',role:'ventas',n:'Ventas FF'},{u:'opsff',role:'opsff',n:'Operaciones FF'}];
+const USERS0=[{u:'cernac',role:'cliente',client:'k1',n:'Logística CERNAC'},{u:'bodega',role:'bodega',n:'Bodega CLP'},{u:'costa',role:'transportista',carrier:'c1',n:'Despacho Costa'},{u:'istmo',role:'transportista',carrier:'c2',n:'Despacho Istmo'},{u:'caribe',role:'transportista',carrier:'c3',n:'Despacho Caribe'},{u:'admin',role:'admin',n:'DP World · Admin'},{u:'coordina',role:'coord',carrier:'c1',n:'Coordinación de transporte'},{u:'ventas',role:'ventas',n:'Ventas FF'},{u:'opsff',role:'opsff',n:'Operaciones FF'}];
 const WA=[['coord','Coordinación','Retiros, citas, rampas y problemas con un viaje'],['ger','Gerencia','Escalamientos y temas de servicio importantes'],['ventas','Ventas y servicios','Cotizaciones, nuevos servicios y tarifas']];
 // WhatsApp necesita el número completo con código de país: un número local de Panamá (8 dígitos) se completa con 507
 const waIntl=v=>{let d=(v||'').replace(/\D/g,'');if(/^00/.test(d))d=d.slice(2);else if(!/^\s*\+/.test(v||'')&&d.length<=8)d='507'+d;return d;};
@@ -136,6 +136,9 @@ const waFmt=d=>/^507\d{8}$/.test(d)?'+507 '+d.slice(3,7)+'-'+d.slice(7):'+'+d;
 const waGrupo=v=>/^https:\/\/chat\.whatsapp\.com\/\w+/.test(v||'');  // enlace de invitación a un grupo
 const waNum=k=>k==='coord'?state.settings.auto.tel:(state.settings.wa||{})[k]||'';
 function migrate(){
+  // coordinación de transporte (empresa tercerizada): usuario de ejemplo y sin aprobaciones pendientes del admin
+  if(state.users&&!state.users.some(u=>u.role==='coord'))state.users.push(Object.assign({pass:'demo',active:true},USERS0.find(x=>x.role==='coord')));
+  (state.confs||[]).forEach(f=>{if(f.status==='pendiente'){f.status='auto';const b=B(f.bookingId);if(b)b.containers.forEach(c=>{if(c.confId===f.id&&c.status==='confirmado'){c.status='asignado';stamp(c,'asignado');}});}});
   // freight forwarding: datos de ejemplo y usuarios de ventas y operaciones FF para demos ya guardadas
   if(!state.ffSeeded){const f=seedFF();state.quotes=state.quotes||f.quotes;state.ships=state.ships||f.ships;if(state.users)USERS0.filter(x=>x.role==='ventas'||x.role==='opsff').forEach(x=>{if(!state.users.some(u=>u.u===x.u))state.users.push(Object.assign({pass:'demo',active:true},x));});state.ffSeeded=true;}
   // cotizaciones aceptadas sin embarque (demos anteriores): se crean por reservar
@@ -150,11 +153,14 @@ function migrate(){
   if(ui.auth&&ui.role==='cliente'&&!ui.client)ui.client=(USERS[ui.user]||{}).client||'k1';
 }
 function syncRef(){CARRIERS=state.carriers;CN=Object.fromEntries(CARRIERS.map(c=>[c.id,c.name]));USERS=Object.fromEntries(state.users.map(x=>[x.u,x]));}
-const SECTIONS={cliente:[['main','Bookings Last Mile'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['config','Configuración']],ventas:[['cotiz','Cotizaciones'],['emb','Embarques'],['config','Configuración']],opsff:[['emb','Embarques'],['cotiz','Cotizaciones'],['bit','Bitácora'],['config','Configuración']],transportista:[['main','Bookings Last Mile'],['cal','Calendario'],['config','Configuración']],bodega:[['main','Bookings Last Mile'],['cal','Calendario'],['rampas','Rampas'],['emb','Llegadas internacionales'],['bit','Bitácora'],['config','Configuración']],admin:[['main','Panel'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']]};
+const SECTIONS={cliente:[['main','Bookings Last Mile'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['config','Configuración']],ventas:[['cotiz','Cotizaciones'],['emb','Embarques'],['config','Configuración']],opsff:[['emb','Embarques'],['cotiz','Cotizaciones'],['bit','Bitácora'],['config','Configuración']],transportista:[['main','Bookings Last Mile'],['cal','Calendario'],['config','Configuración']],coord:[['main','Panel'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']],bodega:[['main','Bookings Last Mile'],['cal','Calendario'],['rampas','Rampas'],['emb','Llegadas internacionales'],['bit','Bitácora'],['config','Configuración']],admin:[['main','Panel'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']]};
 
 /* Módulos activos: Last Mile siempre; Freight Forwarding (cotizaciones y embarques) se puede apagar en Configuración */
 const FF_SECS=['cotiz','emb'],FF_ROLES=['ventas','opsff'],FF_NT=['c_cot','c_eta','c_emb','c_tramo','f_sol','f_resp','f_dec','f_acc'];
 const ffOn=()=>!(state&&state.settings&&state.settings.mods&&state.settings.mods.ff===false);
+/* operación del Last Mile: el admin (DP World) y la coordinación de transporte */
+const OPS=r=>r==='admin'||r==='coord';
+const quien=()=>ui.role==='coord'?'Coordinación':'DP World';
 const secsDe=r=>(SECTIONS[r]||[]).filter(x=>ffOn()||FF_SECS.indexOf(x[0])<0);
 
 /* Control de Rampas (bodega CLP): estados de la operación SALIDA mientras el contenedor está en bodega */
@@ -353,7 +359,7 @@ function tickClocks(){
 }
 function aduanaHtml(b){
   // checklist de liberación: lo marca DP World o el cliente según quién hace el trámite
-  if(!isImpo(b))return '';const a=b.aduana||{},quien=a.resp==='cliente'?'el cliente':'DP World',puede=ui.role==='admin'||(ui.role==='cliente'&&a.resp==='cliente');
+  if(!isImpo(b))return '';const a=b.aduana||{},quien=a.resp==='cliente'?'el cliente':'DP World',puede=OPS(ui.role)||(ui.role==='cliente'&&a.resp==='cliente');
   return '<div class="adu'+(liberado(b)?' ok':'')+'"><div class="adu-h"><span class="flbl">Liberación para retirar del puerto</span><span class="muted">Trámite: '+quien+'</span></div>'+
     ADU.map(x=>{const v=a[x[0]];return '<div class="adu-i'+(v?' ok':'')+'"><span class="adu-ck" aria-hidden="true"></span><span>'+x[1]+(v?' <span class="muted">· '+fmt(v.at)+'</span>':'')+'</span>'+(!v&&puede?'<button class="btn-p btn-green inl" data-act="adu" data-id="'+b.id+'" data-k="'+x[0]+'">Marcar listo</button>':!v?'<span class="cli-badge wait">Pendiente</span>':'')+'</div>';}).join('')+
     (liberado(b)?'':'<p class="muted" style="margin:0;font-size:12px">El transportista puede confirmar y agendar, pero no marcar el retiro hasta que ambos estén listos.</p>')+'</div>';
@@ -437,13 +443,13 @@ function attention(){
     b.containers.forEach(c=>{if(c.status==='retiro')a.bodega++;});
     if(openCount(b)&&!expired(b)&&(b.mode==='abierto'||b.directTo===ui.carrier)&&b.hidden.indexOf(ui.carrier)<0)a.transportista++;
     if(expired(b))a.admin++;});
-  a.admin+=state.confs.filter(f=>f.status==='pendiente').length+noShows().length;
+  a.admin+=noShows().length;a.coord=a.admin;
   return a;
 }
 function renderRoles(){
   const secs=secsDe(ui.role), nav=document.getElementById('roles');
   const qn=st=>misQ().filter(q=>st.indexOf(qSt(q))>=0).length,sAtt=()=>state.ships.filter(s=>!ffDone(s)&&(ffLate(s)||ffStale(s))).length;
-  const badge={bodega:{rampas:cola().length,cal:sinTurno().length},transportista:{cal:sinCita().length},admin:{main:attention().admin,cotiz:qn(['solicitada'])},cliente:{cotiz:qn(['cotizada','info'])},ventas:{cotiz:qn(['solicitada','cotizando'])},opsff:{emb:sAtt()+state.ships.filter(s=>s.pend&&!ffStale(s)).length}}[ui.role]||{};
+  const badge={bodega:{rampas:cola().length,cal:sinTurno().length},transportista:{cal:sinCita().length},admin:{main:attention().admin,cotiz:qn(['solicitada'])},coord:{main:attention().coord},cliente:{cotiz:qn(['cotizada','info'])},ventas:{cotiz:qn(['solicitada','cotizando'])},opsff:{emb:sAtt()+state.ships.filter(s=>s.pend&&!ffStale(s)).length}}[ui.role]||{};
   nav.hidden=true;
   document.getElementById('drawerItems').innerHTML=secs.map(x=>'<button type="button" class="drawer-item'+(ui.sec===x[0]?' active':'')+'" data-act="sec" data-k="'+x[0]+'"'+(ui.sec===x[0]?' aria-current="page"':'')+'><span>'+x[1]+'</span>'+(badge[x[0]]?'<span class="badge">'+badge[x[0]]+'</span>':'')+'</button>').join('');
   const cur=(secs.find(x=>x[0]===ui.sec)||secs[0]||[])[1];
@@ -454,7 +460,7 @@ function renderRoles(){
   document.getElementById('hdr-role').textContent=ui.role==='transportista'?CN[ui.carrier]:ui.role==='cliente'?'Cliente · '+CL(ui.client).short:(USERS[ui.user]||{}).n||ui.role;
   document.getElementById('drawerNotif').innerHTML='<span>Notificaciones</span><span class="ntf-tag'+(pushOn()?' on':'')+'">'+(pushOn()?'Activas':'Activar')+'</span>';
   document.getElementById('drawerWho').innerHTML='<span class="flbl">Sesión</span><b>'+esc(document.getElementById('hdr-role').textContent)+'</b>';
-  const steps=[['cliente','Cliente crea booking'],['transportista','Transportista confirma ≤ 1 h'],['admin','DP World aprueba'],['transportista','Retiro de vacío → cola de rampa'],['bodega','Rampa: inspección, carga y sello'],['transportista','Entrega lleno y devuelve'],['cliente','Cliente ve todo bajo DP World']];
+  const steps=[['cliente','Cliente crea booking'],['transportista','Transportista confirma ≤ 1 h'],['coord','Coordinación asigna o reasigna'],['transportista','Retiro de vacío → cola de rampa'],['bodega','Rampa: inspección, carga y sello'],['transportista','Entrega lleno y devuelve'],['cliente','Cliente ve todo bajo DP World']];
   document.getElementById('flow').innerHTML=steps.map((s,i)=>'<li class="'+(s[0]===ui.role?'on':'')+'"><b>'+(i+1)+'</b>'+s[1]+'</li>').join('');
 }
 /* ===== CLIENTE ===== */
@@ -593,7 +599,7 @@ function tCards(){
        else if(c.status==='entregado')act='<button class="btn-p btn-navy inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="devuelto">Devuelto</button>';
        else act='<span class="cli-badge on">Cerrado</span>';
        return '<tr><td class="num">'+c.seq+'</td><td class="mono">'+(esc(c.number)||'<span class="muted">—</span>')+'</td><td>'+(c.driver?esc(c.driver)+' · '+esc(c.plate):'<span class="muted">—</span>')+'</td><td>'+statusPill(c.status,c,b)+'</td><td class="num">'+c.proofs.length+'</td><td class="r">'+act+'</td></tr>';}).join('')+'</tbody></table></div>'+
-     (bulk?'<div class="row"><span class="flbl">Avance en bloque</span>'+bulk+'</div>':'')+(cs.some(c=>c.status==='asignado')?(()=>{const tel=state.settings.auto.tel,num=waIntl(tel),grp=waGrupo(tel);return '<div class="contact"><span><b>¿Problema con este viaje?</b> Comunícate con coordinación de DP World y lo resolvemos.</span><span class="acts">'+(grp?'':'<a class="btn-p btn-navy inl" href="tel:'+esc(tel.replace(/[^+\d]/g,''))+'">Llamar '+esc(tel)+'</a>')+'<a class="btn-p btn-green inl" href="'+(grp?esc(tel):'https://wa.me/'+num+'?text='+encodeURIComponent('Hola DP World, sobre el booking '+b.ref+': '))+'" target="_blank" rel="noopener">'+(grp?'Grupo de WhatsApp':'WhatsApp')+'</a></span></div>';})():'')+'</div></article>';};
+     (bulk?'<div class="row"><span class="flbl">Avance en bloque</span>'+bulk+'</div>':'')+(cs.some(c=>c.status==='asignado')?(()=>{const tel=state.settings.auto.tel,num=waIntl(tel),grp=waGrupo(tel);return '<div class="contact"><span><b>¿Problema con este viaje?</b> Comunícate con coordinación de transporte y lo resolvemos.</span><span class="acts">'+(grp?'':'<a class="btn-p btn-navy inl" href="tel:'+esc(tel.replace(/[^+\d]/g,''))+'">Llamar '+esc(tel)+'</a>')+'<a class="btn-p btn-green inl" href="'+(grp?esc(tel):'https://wa.me/'+num+'?text='+encodeURIComponent('Hola DP World, sobre el booking '+b.ref+': '))+'" target="_blank" rel="noopener">'+(grp?'Grupo de WhatsApp':'WhatsApp')+'</a></span></div>';})():'')+'</div></article>';};
   return {availCard:availCard,mineCard:mineCard};
 }
 function vTrans(){
@@ -603,9 +609,8 @@ function vTrans(){
   const pend=state.confs.filter(f=>f.carrierId===me&&f.status==='pendiente');
   const mine=state.bookings.filter(b=>b.containers.some(c=>c.carrierId===me&&IDX[c.status]>=IDX.asignado));
   const {availCard,mineCard}=tCards();
-  return '<section class="view"><div class="vhead"><div><h1 class="sc-title">'+esc(CN[me])+'</h1><p class="sc-sub">Bookings para transporte bajo bandera DP World. Confirma disponibilidad de equipo dentro de 1 hora; DP World aprueba antes de quedar en firme.</p></div>'+kbToggle()+'</div>'+
+  return '<section class="view"><div class="vhead"><div><h1 class="sc-title">'+esc(CN[me])+'</h1><p class="sc-sub">Bookings para transporte bajo bandera DP World. Confirma disponibilidad de equipo dentro de 1 hora; al confirmar, los contenedores quedan asignados a tu empresa.</p></div>'+kbToggle()+'</div>'+
    '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Disponibles para confirmar</h2><span class="psect-cnt">'+avail.length+'</span></div>'+(avail.length?bkRows('tav',avail,availCard,b=>clock(b)||'<span class="cli-badge mute">Sin cubrir '+openCount(b)+'</span>',expired):'<div class="empty">No hay bookings publicados para ti en este momento.</div>')+'</div>'+
-   '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Esperando aprobación de DP World</h2><span class="psect-cnt">'+pend.length+'</span></div>'+(pend.length?'<div class="tw"><table class="t"><thead><tr><th>Booking</th><th>Tamaño</th><th>Contenedores</th><th>Enviado</th><th>Nota</th></tr></thead><tbody>'+pend.map(f=>{const b=B(f.bookingId);return '<tr><td class="mono">'+esc(b.ref)+'</td><td>'+esc(b.size)+'</td><td class="num">'+f.qty+'</td><td>'+ago(f.at)+'</td><td>'+esc(f.note||'—')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">Nada pendiente de aprobación.</div>')+'</div>'+
    '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Mis operaciones</h2><span class="psect-cnt">'+mine.length+'</span></div>'+(mine.length?bkRows('tmi',mine,mineCard,b=>'<span class="cli-badge mute">'+b.containers.filter(c=>c.carrierId===me&&IDX[c.status]>=IDX.asignado).length+' tuyos</span>'):'<div class="empty">Sin contenedores asignados todavía.</div>')+'</div></section>';
 }
 function statusPill(k,c,b){if(k==='retiro'&&c&&c.rampa)return '<span class="cli-badge tr">En bodega · '+rampLbl(c,b)+'</span>';const i=IDX[k];const cls=i===0?'wait':i===1?'wait':(i>=6||(isImpo(b)&&i>=IDX.transito))?'on':'tr';return '<span class="cli-badge '+cls+'">'+esc(lbl(b,k))+'</span>';}
@@ -618,25 +623,20 @@ const aAllCard=b=>{const by={};b.containers.forEach(c=>{if(c.carrierId)by[c.carr
      '<div><span class="flbl">Transportistas</span><div class="chips">'+(Object.keys(by).map(k=>'<span class="chip">'+esc(CN[k])+' · '+by[k]+'</span>').join('')||'<span class="muted">Sin asignar</span>')+'</div></div>'+bar(b)+'</div>'+
      '<div class="bk-foot">'+(clock(b)||stagePill(b,'admin'))+'<button class="btn-p btn-navy inl" data-act="detail" data-id="'+b.id+'">Ver contenedores</button></div></article>';};
 function vAdmin(){
-  if(kbVista()==='tab')return kbView('Bookings Last Mile','Todos los bookings por etapa. Las alertas y lo que está en riesgo es lo único que pide tu acción.','',kbBookings('admin'),'Lista y ajustes');
-  const pend=state.confs.filter(f=>f.status==='pendiente').sort((a,b)=>a.at-b.at),A=state.settings.auto;
-  const autos=state.confs.filter(f=>f.status==='auto'&&Date.now()-f.at<A.revert*MIN&&B(f.bookingId)).sort((a,b)=>b.at-a.at),ns=noShows();
+  if(kbVista()==='tab')return kbView(ui.role==='coord'?'Coordinación de transporte':'Bookings Last Mile',ui.role==='coord'?'Todos los bookings por etapa. Asignas y reasignas sin esperar aprobación; lo que vence o está en riesgo pide tu acción.':'Todos los bookings por etapa. Coordinación de transporte asigna y resuelve; tú monitoreas y puedes intervenir.','',kbBookings('admin'),'Lista y ajustes');
+  const A=state.settings.auto,ns=noShows(),co=ui.role==='coord';
   const exp=state.bookings.filter(expired);
   let open=0,ruta=0,ent=0;state.bookings.forEach(b=>b.containers.forEach(c=>{const i=IDX[c.status];if(i===0)open++;else if(i>=3&&i<=5)ruta++;else if(i>=6)ent++;}));
   const s=state.settings;
   const active=id=>state.bookings.reduce((n,b)=>n+b.containers.filter(c=>c.carrierId===id&&IDX[c.status]>=2&&IDX[c.status]<=5).length,0);
-  return '<section class="view"><div class="vhead"><div><h1 class="sc-title">Panel DP World</h1><p class="sc-sub">Tu único trabajo manual: aprobar lo que confirman los transportistas y actuar si un booking vence sin cubrir.</p></div>'+kbToggle('Lista y ajustes')+'</div>'+
-  '<div class="stats"><div class="sbox"><div class="sn '+(pend.length?'sa':'sl')+'">'+pend.length+'</div><div class="sl2">Por aprobar</div></div><div class="sbox"><div class="sn '+(exp.length?'er':'sl')+'">'+exp.length+'</div><div class="sl2">Vencidos sin cubrir</div></div><div class="sbox"><div class="sn sa">'+open+'</div><div class="sl2">Cont. publicados</div></div><div class="sbox"><div class="sn en">'+ruta+'</div><div class="sl2">En operación</div></div><div class="sbox"><div class="sn ok">'+ent+'</div><div class="sl2">Entregados</div></div></div>'+
-  '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Aprobadas automáticamente · se pueden revertir</h2><span class="psect-cnt">'+autos.length+'</span></div>'+(autos.length?'<div class="tw"><table class="t"><thead><tr><th>Transportista</th><th>Booking</th><th>Cubre</th><th>Aprobada</th><th>Revertir hasta</th><th></th></tr></thead><tbody>'+autos.map(f=>{const b=B(f.bookingId);return '<tr><td><b>'+esc(CN[f.carrierId])+'</b></td><td class="mono">'+esc(b.ref)+'</td><td class="num">'+f.qty+' de '+b.qty+' × '+esc(b.size)+'</td><td>'+ago(f.at)+'</td><td><span class="clock warn"><span>'+Math.max(0,Math.ceil((f.at+A.revert*MIN-Date.now())/MIN))+' min</span></span></td><td class="r"><button class="btn-p btn-red inl" data-act="revert" data-id="'+f.id+'">Revertir</button></td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">Nada aprobado automáticamente en los últimos '+A.revert+' min.</div>')+'</div>'+
+  return '<section class="view"><div class="vhead"><div><h1 class="sc-title">'+(co?'Panel de coordinación':'Panel DP World')+'</h1><p class="sc-sub">'+(co?'Asignas, reasignas y cierras cada booking. Lo que vence o está en riesgo es lo que pide tu acción.':'Monitoreo de la operación. Coordinación de transporte asigna y resuelve; tú puedes intervenir cuando haga falta.')+'</p></div>'+kbToggle('Lista y ajustes')+'</div>'+
+  '<div class="stats"><div class="sbox"><div class="sn '+(exp.length?'er':'sl')+'">'+exp.length+'</div><div class="sl2">Vencidos sin cubrir</div></div><div class="sbox"><div class="sn sa">'+open+'</div><div class="sl2">Cont. publicados</div></div><div class="sbox"><div class="sn en">'+ruta+'</div><div class="sl2">En operación</div></div><div class="sbox"><div class="sn ok">'+ent+'</div><div class="sl2">Entregados</div></div></div>'+
   (ns.length?'<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Posibles no-show · cita sin retiro hace más de '+A.noShowH+' h</h2><span class="psect-cnt">'+ns.length+'</span></div><div class="tw"><table class="t" style="min-width:0"><thead><tr><th>Transportista</th><th>Booking</th><th>Cita</th><th>Cont.</th><th></th></tr></thead><tbody>'+ns.map(x=>'<tr><td><b>'+esc(CN[x.cid])+'</b></td><td class="mono">'+esc(x.b.ref)+'</td><td><span class="cli-badge off">'+fmt(x.at)+' · '+ago(x.at)+'</span></td><td class="num">'+x.n+'</td><td class="r"><button class="btn-p btn-red inl" data-act="reasign" data-b="'+x.b.id+'" data-c="'+x.cid+'" data-at="'+x.at+'" data-m="No se presentó a la cita">Reasignar</button></td></tr>').join('')+'</tbody></table></div></div>':'')+
-  '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Por aprobar · requieren revisión</h2><span class="psect-cnt">'+pend.length+'</span></div>'+(pend.length?'<div class="tw"><table class="t"><thead><tr><th>Transportista</th><th>Booking</th><th>Cubre</th><th>Unidades</th><th>Enviado</th><th>Motivo de revisión</th><th></th></tr></thead><tbody>'+pend.map(f=>{const b=B(f.bookingId);return '<tr><td><b>'+esc(CN[f.carrierId])+'</b></td><td><span class="mono">'+esc(b.ref)+'</span><br><span class="muted" style="font-size:12.5px">retiro desde '+fmt(b.pickFrom)+'</span></td><td class="num">'+f.qty+' de '+b.qty+' × '+esc(b.size)+'</td><td class="num">'+(f.units||'—')+'</td><td>'+ago(f.at)+'</td><td style="max-width:300px"><div class="rg-mot">'+((f.motivos&&f.motivos.length?f.motivos:reglas(b,f.carrierId,0).R.filter(r=>!r.pass).map(r=>r.txt)).map(m=>'<span>'+esc(m)+'</span>').join('')||'<span>Aprobación automática apagada</span>')+'</div>'+(f.note?'<div class="muted" style="font-size:12px;margin-top:4px">Nota: '+esc(f.note)+'</div>':'')+'</td><td class="r"><div class="acts" style="justify-content:flex-end"><button class="btn-p btn-red inl" data-act="reject" data-id="'+f.id+'">Rechazar</button><button class="btn-p btn-green inl" data-act="approve" data-id="'+f.id+'">Aprobar</button></div></td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty">Sin confirmaciones por aprobar.</div>')+'</div>'+
   (exp.length?'<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Alertas · vencieron sin cubrir</h2><span class="psect-cnt">'+exp.length+'</span></div>'+bkRows('aex',exp,aExpCard,b=>'<span class="cli-badge off">Vencido</span>',()=>true)+'</div>':'')+
-  '<div class="panel"><h2 class="psect-title">Aprobación automática</h2><div class="row"><div class="htabs" role="group" aria-label="Aprobación automática"><button class="htab'+(A.on?' active':'')+'" data-act="autoOn" data-v="1" aria-pressed="'+A.on+'">Encendida · por excepción</button><button class="htab'+(A.on?'':' active')+'" data-act="autoOn" data-v="0" aria-pressed="'+!A.on+'">Apagada · todo manual</button></div></div>'+
-   '<div class="fgrid">'+[['perf','Desempeño mínimo (%)',50,100],['revert','Minutos para revertir',0,120],['noShowH','No-show: horas después de la cita',1,24],['reopenMin','Minutos para confirmar al republicar',10,60]].map(x=>'<label class="f"><span class="flbl">'+x[1]+'</span><input class="fin" type="number" data-act="autoSet" data-k="'+x[0]+'" min="'+x[2]+'" max="'+x[3]+'" value="'+A[x[0]]+'"></label>').join('')+
-   '</div>'+
-   '<p class="muted" style="margin:0;font-size:13px">Se aprueba sola si: documentos vigentes · capacidad disponible en la ventana · desempeño de 90 días sobre el mínimo · equipo compatible · carga general · máx. 2 transportistas por booking. Si falla alguna, pasa a «Por aprobar» con el motivo.</p></div>'+
+  '<div class="panel"><h2 class="psect-title">Coordinación · no-show y reapertura</h2><div class="fgrid">'+[['noShowH','No-show: horas después de la cita',1,24],['reopenMin','Minutos para confirmar al republicar',10,60]].map(x=>'<label class="f"><span class="flbl">'+x[1]+'</span><input class="fin" type="number" data-act="autoSet" data-k="'+x[0]+'" min="'+x[2]+'" max="'+x[3]+'" value="'+A[x[0]]+'"></label>').join('')+'</div>'+
+   '<p class="muted" style="margin:0;font-size:13px">Cada confirmación del transportista queda asignada de inmediato, sin aprobación. Coordinación reasigna, marca no-show y reabre cuando haga falta.</p></div>'+
   '<div class="panel"><h2 class="psect-title">Plazos y alertas</h2><div class="fgrid">'+[['avisoH','Aviso al responsable · horas antes',1,72],['riesgoH','En riesgo · horas antes',1,24],['margenCarga','Exportación · carga lista horas antes del cierre de entrega',1,48],['margenDesc','Importación · descarga lista horas antes del fin de retención',1,96]].map(x=>'<label class="f"><span class="flbl">'+x[1]+'</span><input class="fin" type="number" data-act="autoSet" data-k="'+x[0]+'" min="'+x[2]+'" max="'+x[3]+'" value="'+plz(x[0])+'"></label>').join('')+'</div>'+
-   '<p class="muted" style="margin:0;font-size:13px">Exportación manda con la ventana de retiro de vacío y la de entrega del lleno; importación, con el almacenaje libre en puerto y la retención libre del contenedor. Aviso al responsable, en riesgo también a DP World y, vencido, también al cliente.</p></div>'+
+   '<p class="muted" style="margin:0;font-size:13px">Exportación manda con la ventana de retiro de vacío y la de entrega del lleno; importación, con el almacenaje libre en puerto y la retención libre del contenedor. Aviso y en riesgo al responsable y a coordinación; vencido, también a DP World y al cliente.</p></div>'+
   '<div class="grid2"><div class="panel"><h2 class="psect-title">Publicación de nuevos bookings</h2><div class="row"><div class="htabs" role="group" aria-label="Modo"><button class="htab'+(s.mode==='directo'?' active':'')+'" data-act="mode" data-v="directo" aria-pressed="'+(s.mode==='directo')+'">Directo a preferido</button><button class="htab'+(s.mode==='abierto'?' active':'')+'" data-act="mode" data-v="abierto" aria-pressed="'+(s.mode==='abierto')+'">Abierto · primero que confirma</button></div></div>'+
    '<label class="f"><span class="flbl">Proveedor preferido</span><select class="fin" data-act="pref" id="prefSel">'+ACT().map(c=>'<option value="'+c.id+'"'+(c.id===s.preferred?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label>'+
    '<p class="muted" style="margin:0;font-size:13.5px">Si el preferido rechaza, el booking pasa solo a modo abierto y el reloj de 1 h reinicia.</p></div>'+
@@ -717,7 +717,7 @@ function vCal(){
   const cols=days.map(d=>{
     const items=calLayout(ev.filter(e=>e.at<d+DAY&&e.at+e.dur>d).map(e=>({e:e,s:Math.max(e.at,d),z:Math.min(e.at+e.dur,d+DAY)})));
     const blocks=items.map(it=>{const e=it.e,hs=Math.min(CAL_H1-.5,Math.max(CAL_H0,(it.s-d)/HOUR)),hz=Math.max(hs+.5,Math.min(CAL_H1,(it.z-d)/HOUR));
-      const n=e.cs.length,who=(r==='bodega'||r==='admin')&&e.cs[0].carrierId?' · '+shortCN(e.cs[0].carrierId):'';
+      const n=e.cs.length,who=(r==='bodega'||OPS(r))&&e.cs[0].carrierId?' · '+shortCN(e.cs[0].carrierId):'';
       if(e.type==='lim')return '<button type="button" class="cal-ev lim '+e.lv+'" style="top:'+((hs-CAL_H0)*CAL_PX)+'px;height:'+((hz-hs)*CAL_PX-2)+'px;left:calc('+(it.col/it.n*100)+'% + 2px);width:calc('+(100/it.n)+'% - 4px)" data-act="calbk" data-id="'+e.b.id+'" title="'+esc('Plazo · '+e.l+' · '+fmt(e.to)+' · '+e.b.ref+' · '+n+' pendientes')+'"><b>'+hm(e.to)+' '+esc(e.l)+'</b><span>'+esc(e.b.ref)+'</span></button>';
       const t1=e.type==='cita'?(r==='cliente'?'Retiro programado':isImpo(e.b)?'Retiro lleno':'Retiro de vacío'):(r==='cliente'?(isImpo(e.b)?'Descarga en bodega':'Carga en bodega'):(e.rampas.length>1?'Rampas ':'Turno ')+e.rampa);
       const t2=e.b.ref+' · '+n+' cont.'+who;
@@ -748,7 +748,7 @@ function vCalDia(){
   const blocks=items.map(it=>{const e=it.e,hs=Math.min(CAL_H1-.5,Math.max(CAL_H0,(it.s-d)/HOUR)),hz=Math.max(hs+.75,Math.min(CAL_H1,(it.z-d)/HOUR)),n=e.cs.length;
     if(e.type==='lim')return '<button type="button" class="cal-ev lim '+e.lv+'" style="top:'+((hs-CAL_H0)*CAL_PX)+'px;height:'+((hz-hs)*CAL_PX-2)+'px;left:calc('+(it.col/it.n*100)+'% + 2px);width:calc('+(100/it.n)+'% - 4px)" data-act="calbk" data-id="'+e.b.id+'"><b>'+hm(e.to)+' · Plazo: '+esc(e.l)+'</b><span>'+esc(e.b.ref+' · '+n+' pendiente'+(n>1?'s':''))+'</span></button>';
     const t1=e.type==='cita'?(r==='cliente'?'Retiro programado':isImpo(e.b)?'Retiro lleno':'Retiro de vacío'):(r==='cliente'?(isImpo(e.b)?'Descarga en bodega':'Carga en bodega'):(e.rampas.length>1?'Rampas ':'Rampa ')+e.rampa);
-    const who=(r==='bodega'||r==='admin')&&e.cs[0].carrierId?' · '+shortCN(e.cs[0].carrierId):'';
+    const who=(r==='bodega'||OPS(r))&&e.cs[0].carrierId?' · '+shortCN(e.cs[0].carrierId):'';
     return '<button type="button" class="cal-ev '+e.type+(e.done?' done':'')+'" style="top:'+((hs-CAL_H0)*CAL_PX)+'px;height:'+((hz-hs)*CAL_PX-2)+'px;left:calc('+(it.col/it.n*100)+'% + 2px);width:calc('+(100/it.n)+'% - 4px)" data-act="calev" data-type="'+e.type+'" data-b="'+e.b.id+'" data-at="'+e.at+'"><b>'+(e.done?'Hecho · ':'')+hm(e.at)+'–'+hm(e.at+e.dur)+' · '+esc(t1)+'</b><span>'+esc(e.b.ref+' · '+n+' cont.'+who)+'</span></button>';}).join('');
   const nowLine=d===today?'<div class="cal-now" style="top:'+Math.max(0,Math.min(CAL_H1-CAL_H0,(now-d)/HOUR-CAL_H0))*CAL_PX+'px"></div>':'';
   const titulo=new Date(d).toLocaleDateString('es-PA',{timeZone:'America/Panama',weekday:'long',day:'numeric',month:'long'});
@@ -944,7 +944,7 @@ async function exportXLSX(){
 /* ===== detail ===== */
 function detail(id){
   const b=B(id), r=ui.role;
-  const isAdmin=r==='admin';
+  const isAdmin=OPS(r);
   const body='<div class="sh-h"><div><span class="flbl">'+(r==='cliente'?'Transportista: DP World':'Booking')+'</span><h3 class="mtitle">'+esc(b.ref)+'</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>'+
   '<div class="sh-b"><div class="bk" style="box-shadow:none">'+windows(b)+'<div class="bk-main">'+idRow(b,stagePill(b,r))+bar(b)+'<div><span class="flbl">Documentos</span>'+docsHtml(b)+'</div></div></div>'+
   (r!=='transportista'?cargoHtml(b):'')+
@@ -1039,7 +1039,7 @@ async function submitNew(){
   try{await Promise.all(files.map(f=>FILES.put(b.id+'/'+f.name,f)));}catch(e){saved=false;}
   state.bookings.push(b);
   log(CL(b.clientId).short+' creó '+(imp?'importación ':'')+ref+' · '+qty+' × '+b.size+' · '+(b.mode==='directo'?'directo a '+CN[b.directTo]:'publicado abierto'));
-  notify((b.mode==='directo'?[b.directTo]:ACT().map(c=>c.id)).concat('admin'),(imp?'Nueva importación ':'Nuevo booking Last Mile ')+ref,qty+' × '+b.size+' · '+(imp?'retiro lleno en '+b.pickLoc+' desde ':'retiro desde ')+fmt(pf),b.id);
+  notify((b.mode==='directo'?[b.directTo]:ACT().map(c=>c.id)).concat('coord','admin'),(imp?'Nueva importación ':'Nuevo booking Last Mile ')+ref,qty+' × '+b.size+' · '+(imp?'retiro lleno en '+b.pickLoc+' desde ':'retiro desde ')+fmt(pf),b.id);
   closeModal();commit();toast('Booking '+ref+' recibido. DP World está programando el transporte.');
   if(!saved)toast('Este navegador no permitió guardar los adjuntos.',true);
 }
@@ -1097,7 +1097,7 @@ function cliCancelDo(bid){
   state.incid.push({type:'c',carrierId:null,bookingId:b.id,ref:b.ref,n:n,motivo:m,at:Date.now()});
   if(!b.containers.length){state.bookings=state.bookings.filter(x=>x!==b);b.cancelado=true;state.hist.push(b);}
   log(CL(cli(b)).short+' canceló '+n+' cont. de '+b.ref+' ('+m+')'+(avisar.length?' · aviso a '+avisar.map(x=>CN[x]).join(', '):''),numsDe(quitar));
-  notify(avisar.concat('admin'),'Cancelación del cliente',CL(cli(b)).short+' canceló '+n+' cont. de '+b.ref+' ('+m+').',b.id);
+  notify(avisar.concat('coord','admin'),'Cancelación del cliente',CL(cli(b)).short+' canceló '+n+' cont. de '+b.ref+' ('+m+').',b.id);
   closeModal();commit();toast(n+' contenedores cancelados.'+(avisar.length?' Se avisó al transportista.':''));
 }
 
@@ -1126,18 +1126,18 @@ function confirmForm(id){
   openModal('<div class="sh-h"><div><span class="flbl">'+esc(me.name)+'</span><h3 class="mtitle">Confirmar disponibilidad</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>'+
   '<div class="sh-b form">'+idRow(b)+'<div class="bk-meta"><span>Sin cubrir <strong>'+n+'</strong></span><span>Retiro <strong>'+fmt(b.pickFrom)+' → '+fmt(b.pickTo)+'</strong></span></div>'+
   '<div class="fgrid"><label class="f"><span class="flbl">Contenedores que cubres</span><input class="fin" type="number" id="cq" min="1" max="'+n+'" value="'+n+'"></label><label class="f"><span class="flbl">Cabezales con chasis '+esc(b.size)+'</span><input class="fin" type="number" id="cu" min="1" value="'+Math.min(n,me.units)+'"></label></div>'+
-  '<label class="f"><span class="flbl">Nota para DP World</span><textarea class="fin" id="cnote" placeholder="Ej. disponibles desde vie 06:00"></textarea></label>'+
-  '<div id="rgBox" data-b="'+b.id+'">'+reglasHtml(reglas(b,ui.carrier,n))+'</div><p class="muted" style="font-size:12px;margin:0">Si cubres menos de '+n+', el resto sigue publicado.</p><div class="err" id="cErr"></div></div>'+
+  '<label class="f"><span class="flbl">Nota para coordinación</span><textarea class="fin" id="cnote" placeholder="Ej. disponibles desde vie 06:00"></textarea></label>'+
+  '<p class="muted" style="font-size:12px;margin:0">Al enviarla, los contenedores quedan asignados a tu empresa. Si cubres menos de '+n+', el resto sigue publicado.</p><div class="err" id="cErr"></div></div>'+
   '<div class="sh-f"><button class="btn-p btn-navy inl" data-act="close">Cancelar</button><button class="btn-p btn-green inl" data-act="sendConfirm" data-id="'+id+'">Enviar confirmación</button></div>',true);
 }
 function sendConfirm(id){
   const b=B(id),n=openCount(b),q=parseInt(document.getElementById('cq').value,10);
   if(!(q>=1&&q<=n)){document.getElementById('cErr').textContent='Indica entre 1 y '+n+' contenedores.';return;}
-  const rg=reglas(b,ui.carrier,q);
+  const rg=reglas(b,ui.carrier,q);rg.auto=true; // sin aprobación del admin: la confirmación asigna directo
   const f={id:uid('f'),bookingId:id,carrierId:ui.carrier,qty:q,units:parseInt(document.getElementById('cu').value,10)||null,note:document.getElementById('cnote').value.trim(),at:Date.now(),status:rg.auto?'auto':'pendiente',motivos:rg.R.filter(r=>!r.pass).map(r=>r.txt)};
   b.containers.filter(c=>c.status==='publicado').slice(0,q).forEach(c=>{c.status='confirmado';c.carrierId=ui.carrier;c.confId=f.id;stamp(c,'confirmado');if(rg.auto){c.status='asignado';stamp(c,'asignado');}});
   state.confs.push(f);log(CN[ui.carrier]+' confirmó '+q+' contenedores de '+b.ref+(rg.auto?' · aprobado automáticamente':' · a revisión: '+f.motivos.join('; ')));
-  if(rg.auto){notify([cli(b)],'Transporte asignado',q+' cont. de '+b.ref+' ya tienen transporte DP World.',b.id);notify(['admin'],'Aprobación automática',CN[ui.carrier]+' cubre '+q+' cont. de '+b.ref+'. Puedes revertir en '+state.settings.auto.revert+' min.',b.id);}
+  if(rg.auto){notify([cli(b)],'Transporte asignado',q+' cont. de '+b.ref+' ya tienen transporte DP World.',b.id);notify(['coord'],'Contenedores confirmados',CN[ui.carrier]+' cubre '+q+' cont. de '+b.ref+'.',b.id);}
   else notify(['admin'],'Confirmación por revisar',CN[ui.carrier]+' · '+q+' cont. de '+b.ref+': '+(f.motivos[0]||'aprobación automática apagada'),b.id);
   closeModal();commit();
   toast(rg.auto?'Aprobado automáticamente. Ya puedes agendar la hora de retiro.':'Enviado a revisión de DP World: '+(f.motivos[0]||'aprobación automática apagada')+'.',!rg.auto);
@@ -1219,17 +1219,17 @@ const NT=[
  ['t_asig','Asignaciones y reasignaciones','Contenedores que DP World te asigna o te quita.',['transportista'],/^Contenedores (asignados|reasignados)/],
  ['t_turno','Turnos de rampa','Hora y rampa para tu contenedor en bodega.',['transportista'],/^Turno de rampa/],
  ['t_listo','Listo para retirar en bodega','Contenedor sellado o vacío de importación por devolver.',['transportista'],/^(Cargado y sellado|Vacío listo para devolver)/],
- ['t_cancel','Cancelaciones del cliente','Contenedores que el cliente canceló.',['transportista','admin'],/^Cancelación del cliente/],
+ ['t_cancel','Cancelaciones del cliente','Contenedores que el cliente canceló.',['transportista','coord','admin'],/^Cancelación del cliente/],
  ['b_cita','Citas de retiro','Agendadas o reprogramadas por el transportista.',['bodega'],/^Cita/],
  ['b_cola','Llegadas a la cola de rampa','Vacíos de exportación y llenos de importación.',['bodega'],/^(Contenedor en cola de rampa|Llegada de importación)/],
- ['a_nuevo','Bookings nuevos','Cada booking que crea un cliente.',['admin'],/^(Nuevo booking|Nueva importación)/],
- ['a_rev','Confirmaciones por revisar','Las que no pasan la aprobación automática.',['admin'],/^Confirmación por revisar/],
- ['a_auto','Aprobaciones automáticas','Con el plazo para revertir.',['admin'],/^Aprobación automática/],
- ['a_venc','Bookings vencidos sin confirmar','Cuando pasa la hora sin cubrir.',['admin'],/^Booking sin confirmar/],
+ ['a_nuevo','Bookings nuevos','Cada booking que crea un cliente.',['admin','coord'],/^(Nuevo booking|Nueva importación)/],
+ ['k_conf','Confirmaciones de transportistas','Cuando un transportista confirma y sus contenedores quedan asignados.',['coord'],/^Contenedores confirmados/],
+ ['a_venc','Bookings vencidos sin confirmar','Cuando pasa la hora sin cubrir.',['admin','coord'],/^Booking sin confirmar/],
  ['c_plz','Plazos vencidos de tus bookings','Retiro, entrega, almacenaje o retención vencidos.',['cliente'],/^Alerta · /],
  ['t_plz','Plazos de tus contenedores','Aviso antes del plazo, en riesgo cuando queda poco y vencido: retiro, entrega y devolución.',['transportista'],/^(Aviso|En riesgo|Alerta) · /],
  ['b_plz','Plazos de carga y descarga','Aviso, en riesgo y vencido según la entrega o la retención.',['bodega'],/^(Aviso|En riesgo|Alerta) · /],
- ['a_plz','Plazos en riesgo y vencidos','De transportistas y bodega, en todos los bookings.',['admin'],/^(En riesgo|Alerta) · /],
+ ['a_plz','Plazos vencidos','De transportistas y bodega, en todos los bookings.',['admin'],/^Alerta · /],
+ ['k_plz','Plazos de todos los contenedores','Aviso, en riesgo y vencido, de transportistas y bodega.',['coord'],/^(Aviso|En riesgo|Alerta) · /],
  ['f_sol','Solicitudes de cotización nuevas','Cada solicitud que envía un cliente.',['ventas','admin'],/^Nueva solicitud de cotización/],
  ['f_resp','Respuestas del cliente','Cuando completa los datos que pediste.',['ventas'],/^El cliente respondió/],
  ['f_dec','Decisión del cliente','Cotización aceptada o no aceptada.',['ventas'],/^Cotización (aceptada|no aceptada)/],
@@ -1302,7 +1302,7 @@ function pushActivate(){
 }
 
 /* ===== configuración: tema y administración de clientes, transportistas y usuarios ===== */
-const ROLES={cliente:'Cliente',transportista:'Transportista',bodega:'Bodega',ventas:'Ventas FF',opsff:'Operaciones FF',admin:'Admin DP World'};
+const ROLES={cliente:'Cliente',coord:'Coordinación de transporte',transportista:'Transportista',bodega:'Bodega',ventas:'Ventas FF',opsff:'Operaciones FF',admin:'Admin DP World'};
 const KINDS={clientes:{t:'Clientes',one:'cliente'},transportistas:{t:'Transportistas',one:'transportista'},usuarios:{t:'Usuarios',one:'usuario'}};
 const theme=()=>ui.theme==='light'?'light':'dark';
 function applyTheme(){document.body.classList.toggle('theme-light',theme()==='light');}
@@ -1485,7 +1485,7 @@ function cfgDelForm(kind,id){
 function cfgDelDo(kind,id){
   const x=cfgFind(kind,id),nm=x.name||x.u,L=cfgList(kind);L.splice(L.indexOf(x),1);
   if(kind==='transportistas'&&state.settings.preferred===id)state.settings.preferred=state.carriers.find(c=>c.active!==false).id;
-  log('DP World eliminó '+KINDS[kind].one+' '+nm);syncRef();closeModal();commit();toast(nm+' eliminado.');
+  log(quien()+' eliminó '+KINDS[kind].one+' '+nm);syncRef();closeModal();commit();toast(nm+' eliminado.');
 }
 
 /* ===== WhatsApp flotante ===== */
@@ -1795,7 +1795,7 @@ function ffLastMile(s){
   const b={id:uid('b'),tipo:'impo',clientId:s.clientId,ref:s.docRef.replace(/^HBL\s*/,''),naviera:s.carrier,size:size,qty:n,pickFrom:H(6),pickTo:H(78),pickLoc:/Balboa/i.test(s.destino)?'PPC · Balboa':DELIV[0],delFrom:H(24),delTo:H(170),delLoc:PICK[0],
     docs:[],cargo:{desc:s.desc,bultos:null,notes:'Viene del embarque '+s.docRef+'.',skus:[]},createdAt:now,publishedAt:now,mode:state.settings.mode,directTo:state.settings.mode==='directo'?state.settings.preferred:null,hidden:[],declines:[],aduana:{resp:'dp',bl:null,lev:null},ffShip:s.id,containers:mkContainers(n,'publicado',null,s.carrier)};
   b.containers.forEach(c=>{c.number=cnum(s.carrier);stamp(c,'publicado',now);});state.bookings.push(b);s.lm=b.id;
-  notify((b.mode==='directo'?[b.directTo]:ACT().map(c=>c.id)).concat('admin'),'Nueva importación '+b.ref,n+' × '+size+' · retiro lleno en '+b.pickLoc,b.id);
+  notify((b.mode==='directo'?[b.directTo]:ACT().map(c=>c.id)).concat('coord','admin'),'Nueva importación '+b.ref,n+' × '+size+' · retiro lleno en '+b.pickLoc,b.id);
   return b;
 }
 function ffLastMileExpo(s){
@@ -1806,7 +1806,7 @@ function ffLastMileExpo(s){
   const b={id:uid('b'),tipo:'expo',clientId:s.clientId,ref:s.docRef.replace(/^HBL\s*/,''),naviera:s.carrier,size:size,qty:n,pickFrom:pickFrom,pickTo:pickTo,pickLoc:pl,delFrom:delFrom,delTo:Math.max(delTo,delFrom+12*HOUR),delLoc:/Balboa/i.test(s.origen)?'PPC · Balboa':DELIV[0],
     docs:[],cargo:{desc:s.desc,notes:'Viene del embarque '+s.docRef+'. Entregar lleno antes del cierre del buque.',skus:[]},createdAt:now,publishedAt:now,mode:state.settings.mode,directTo:state.settings.mode==='directo'?state.settings.preferred:null,hidden:[],declines:[],ffShip:s.id,containers:mkContainers(n,'publicado',null,s.carrier)};
   b.containers.forEach(c=>stamp(c,'publicado',now));state.bookings.push(b);s.lm=b.id;
-  notify((b.mode==='directo'?[b.directTo]:ACT().map(c=>c.id)).concat('admin'),'Nueva exportación '+b.ref,n+' × '+size+' · retiro de vacío en '+b.pickLoc,b.id);
+  notify((b.mode==='directo'?[b.directTo]:ACT().map(c=>c.id)).concat('coord','admin'),'Nueva exportación '+b.ref,n+' × '+size+' · retiro de vacío en '+b.pickLoc,b.id);
   return b;
 }
 /* hitos que registra Last Mile: el mismo hecho no se marca dos veces */
@@ -1945,9 +1945,9 @@ function alertTick(silent){
     if(r<prev){b.alertas[m.k]=r;changed=true;return;}
     if(r<=prev)return;b.alertas[m.k]=r;changed=true;if(silent)return;
     const own=m.own==='bodega'?['bodega']:[...new Set(m.cs.map(c=>c.carrierId).filter(Boolean))];
-    const to=r===1?own:r===2?own.concat('admin'):own.concat('admin',cli(b));
+    const to=r===1?own.concat('coord'):r===2?own.concat('coord'):own.concat('coord','admin',cli(b));
     const t=['','Aviso','En riesgo','Alerta'][r]+' · '+m.l;
-    notify(to.length?to:['admin'],t,b.ref+' · '+m.txt+' · '+m.pend+' cont.',b.id);
+    notify(to,t,b.ref+' · '+m.txt+' · '+m.pend+' cont.',b.id);
     if(r>=2)log(t+' · '+b.ref+' · '+m.txt,numsDe(m.cs));});});
   return changed;
 }
@@ -2011,12 +2011,11 @@ function bkItem(b,role,cs){
   if(role==='transportista'){
     if(!cs&&!expired(b))btn='<button class="btn-p btn-indigo inl" data-act="confirm" data-id="'+b.id+'">Confirmar disponibilidad</button>';
     else if(cs&&cs.some(c=>c.status==='asignado'&&!c.cita))btn='<button class="btn-p btn-indigo inl" data-act="agenda" data-id="'+b.id+'">Agendar retiro</button>';}
-  if(role==='admin'&&state.confs.some(f=>f.bookingId===b.id&&f.status==='pendiente'))btn='<button class="btn-p btn-indigo inl" data-act="kbOpen" data-id="'+b.id+'">Revisar y aprobar</button>';
-  if(role==='admin'&&expired(b))btn='<button class="btn-p btn-indigo inl" data-act="kbOpen" data-id="'+b.id+'">Asignar o reabrir</button>';
+  if(OPS(role)&&expired(b))btn='<button class="btn-p btn-indigo inl" data-act="kbOpen" data-id="'+b.id+'">Asignar o reabrir</button>';
   return {col:cs&&!cs.length?'disp':bkCol(b,cs&&cs.length?cs:null),sem:sem,html:kbCard({act:'kbOpen',id:b.id,sem:sem,ref:b.ref,tags:tipoTag(b),
     lines:['<span>'+(cs&&cs.length?cs.length+' de ':'')+b.qty+' × '+esc(b.size)+'</span><span class="muted">'+esc(b.naviera)+'</span>',
       (()=>{const nx=limites(b,cs&&cs.length?cs:null).find(m=>m.pend);return !nx||p.done?'<span class="muted">'+p.l+' · '+fCorto(p.end)+'</span>':'<span class="muted">'+esc(nx.l)+'</span><b>'+fCorto(nx.to)+' '+hm(nx.to)+'</b>';})(),
-      role==='admin'?'<span class="muted">'+esc(CL(cli(b)).short)+'</span>':''],
+      OPS(role)?'<span class="muted">'+esc(CL(cli(b)).short)+'</span>':''],
     prog:dev+'/'+ct.length,btn:btn})};
 }
 function kbBookings(role){
@@ -2037,7 +2036,7 @@ function kbModal(id){
   const b=B(id),r=ui.role;if(!b){closeModal();return;}
   let body;
   if(r==='transportista'){const T=tCards(),mine=b.containers.some(c=>c.carrierId===ui.carrier&&IDX[c.status]>=IDX.asignado);body=mine?T.mineCard(b):T.availCard(b);}
-  else if(r==='admin'){const pend=state.confs.filter(f=>f.bookingId===b.id&&f.status==='pendiente');
+  else if(OPS(r)){const pend=state.confs.filter(f=>f.bookingId===b.id&&f.status==='pendiente');
     body=(pend.length?'<div class="abox warn"><div style="display:grid;gap:8px;width:100%"><b>Por aprobar</b>'+pend.map(f=>'<div class="row" style="justify-content:space-between"><span><b>'+esc(CN[f.carrierId])+'</b> · '+f.qty+' de '+b.qty+' × '+esc(b.size)+' · '+ago(f.at)+'</span><span class="acts"><button class="btn-p btn-red inl" data-act="reject" data-id="'+f.id+'">Rechazar</button><button class="btn-p btn-indigo inl" data-act="approve" data-id="'+f.id+'">Aprobar</button></span></div>').join('')+'</div></div>':'')+
       (expired(b)?aExpCard(b):aAllCard(b));}
   else body=cliCard(b);
@@ -2093,7 +2092,7 @@ function render(){
 function commit(){ffSync();alertTick();save();render();const ov=document.getElementById('ov'),d=ov.dataset.detail;if(!ov.hidden&&d){if(d.indexOf('kb:')===0)kbModal(d.slice(3));else if(d.indexOf('em:')===0)embModal(d.slice(3));else detail(d);}}
 function checkExpiry(){
   let changed=false;
-  state.bookings.forEach(b=>{if(expired(b)&&!expSeen.has(b.id)){expSeen.add(b.id);if(!b.expLogged){b.expLogged=true;log('Alerta: '+b.ref+' venció sin confirmación ('+openCount(b)+' sin cubrir)');notify(['admin'],'Booking sin confirmar',b.ref+' venció con '+openCount(b)+' cont. sin cubrir.',b.id);changed=true;}if(ui.role==='admin')toast('Alerta: '+b.ref+' venció sin confirmación de transportista.',true);}
+  state.bookings.forEach(b=>{if(expired(b)&&!expSeen.has(b.id)){expSeen.add(b.id);if(!b.expLogged){b.expLogged=true;log('Alerta: '+b.ref+' venció sin confirmación ('+openCount(b)+' sin cubrir)');notify(['coord','admin'],'Booking sin confirmar',b.ref+' venció con '+openCount(b)+' cont. sin cubrir.',b.id);changed=true;}if(OPS(ui.role))toast('Alerta: '+b.ref+' venció sin confirmación de transportista.',true);}
     if(!expired(b)&&expSeen.has(b.id))expSeen.delete(b.id);});
   if(alertTick())changed=true;
   if(changed){save();}
@@ -2226,8 +2225,8 @@ document.addEventListener('click',e=>{
      commit();toast(a==='approve'?'Aprobado. '+CN[f.carrierId]+' ya puede operar.':'Rechazado. Los contenedores vuelven a publicarse.',a!=='approve');break;}
    case 'force':{const b=B(t.dataset.id),cid=document.getElementById('asg-'+b.id).value,n=openCount(b);
      b.containers.filter(c=>c.status==='publicado').forEach(c=>{c.status='asignado';c.carrierId=cid;stamp(c,'asignado');});
-     log('DP World asignó directo '+n+' cont. de '+b.ref+' a '+CN[cid]);notify([cid],'Contenedores asignados',n+' cont. de '+b.ref+' · retiro hasta '+fmt(b.pickTo),b.id);notify([cli(b)],'Transporte asignado',n+' cont. de '+b.ref+' ya tienen transporte DP World.',b.id);commit();toast(n+' contenedores asignados a '+CN[cid]+'.');break;}
-   case 'reopen':{const b=B(t.dataset.id);b.mode='abierto';b.directTo=null;b.publishedAt=Date.now();b.containers.filter(c=>c.status==='publicado').forEach(c=>stamp(c,'publicado',b.publishedAt));b.hidden=[];b.expLogged=false;log('DP World reabrió '+b.ref+' a todos · nuevo plazo de 1 h');notify(ACT().map(c=>c.id),'Booking reabierto',b.ref+' · '+openCount(b)+' cont. · tienes 1 h para confirmar',b.id);commit();toast('Reabierto a todos los transportistas por 1 h.');break;}
+     log(quien()+' asignó directo '+n+' cont. de '+b.ref+' a '+CN[cid]);notify([cid],'Contenedores asignados',n+' cont. de '+b.ref+' · retiro hasta '+fmt(b.pickTo),b.id);notify([cli(b)],'Transporte asignado',n+' cont. de '+b.ref+' ya tienen transporte DP World.',b.id);commit();toast(n+' contenedores asignados a '+CN[cid]+'.');break;}
+   case 'reopen':{const b=B(t.dataset.id);b.mode='abierto';b.directTo=null;b.publishedAt=Date.now();b.containers.filter(c=>c.status==='publicado').forEach(c=>stamp(c,'publicado',b.publishedAt));b.hidden=[];b.expLogged=false;log(quien()+' reabrió '+b.ref+' a todos · nuevo plazo de 1 h');notify(ACT().map(c=>c.id),'Booking reabierto',b.ref+' · '+openCount(b)+' cont. · tienes 1 h para confirmar',b.id);commit();toast('Reabierto a todos los transportistas por 1 h.');break;}
    case 'mode':state.settings.mode=t.dataset.v;log('Modo de publicación: '+(t.dataset.v==='directo'?'directo a preferido':'abierto'));commit();break;
    case 'adv':ov.dataset.detail='';advForm(t.dataset.b,t.dataset.c,t.dataset.to);break;
    case 'load':ov.dataset.detail='';advForm(t.dataset.b,t.dataset.c,'bodega');break;
@@ -2250,10 +2249,10 @@ document.addEventListener('change',e=>{
     if(IDX[t.value]>=IDX.retiro&&!c.number){c.number=cnum(b.naviera);}
     if(IDX[t.value]>=IDX.asignado&&!c.carrierId){c.carrierId=b.directTo||state.settings.preferred;}
     c.rampa=null;c.ramp=t.value==='retiro'?'ESPERA_RAMPA':null;
-    log('DP World corrigió '+b.ref+' #'+c.seq+': '+LBL[old]+' → '+LBL[t.value]);commit();toast('Estado corregido.');}
+    log(quien()+' corrigió '+b.ref+' #'+c.seq+': '+LBL[old]+' → '+LBL[t.value]);commit();toast('Estado corregido.');}
   else if(a==='reassign'){const b=B(t.dataset.b),c=b.containers.find(x=>x.id===t.dataset.c);
     if(!t.value){c.carrierId=null;c.status='publicado';c.confId=null;}else{c.carrierId=t.value;c.confId=null;if(IDX[c.status]<2){c.status='asignado';stamp(c,'asignado');}}
-    log('DP World asignó '+b.ref+' #'+c.seq+' a '+(CN[t.value]||'nadie'));commit();toast('Contenedor reasignado.');}
+    log(quien()+' asignó '+b.ref+' #'+c.seq+' a '+(CN[t.value]||'nadie'));commit();toast('Contenedor reasignado.');}
 });
 function tipShow(e){const el=e.target.closest&&e.target.closest('[data-tip]'),tip=document.getElementById('rptip');if(!tip)return;
   if(!el){tip.hidden=true;return;}tip.textContent=el.dataset.tip;tip.hidden=false;

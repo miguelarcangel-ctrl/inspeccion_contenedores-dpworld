@@ -1,6 +1,6 @@
 /* Cada perfil entra, recorre todas sus secciones del menú sin errores y sale. */
 const PERFILES={cernac:['main','cotiz','emb','cal','config'],costa:['main','cal','config'],bodega:['main','cal','rampas','emb','bit','config'],
-  admin:['main','cotiz','emb','cal','rampas','reportes','bit','config'],ventas:['cotiz','emb','config'],opsff:['emb','cotiz','bit','config']};
+  admin:['main','cotiz','emb','cal','rampas','reportes','bit','config'],coordina:['main','cal','rampas','reportes','bit','config'],ventas:['cotiz','emb','config'],opsff:['emb','cotiz','bit','config']};
 module.exports={nombre:'Recorrido por perfil',async run({browser,ok,L}){
   for(const u of Object.keys(PERFILES)){
     for(const [w,h] of [[1440,900],[390,844]]){

@@ -1,6 +1,6 @@
 # Plan de auditoría de eficiencia y optimización: DP Bridge, módulo Last Mile y coordinación de transporte
 
-6-dic-2026 · Aprobado · L0 y L1 hechas
+6-dic-2026 · Aprobado · L0, L1 y L2 hechas
 
 > Este plan junta todo lo hecho hasta hoy en DP Bridge con lo conversado hoy: coordinación de transporte tercerizada, chofer, bodega, documentos y uso de la app. Sigue el formato del *Plan Mejoras Auditoría* de Control de Horas, incluida la optimización de la reportería. Las secciones de diagnóstico dan contexto. Lo que se ejecuta está en **Instrucciones para Claude Code**, al final.
 
@@ -209,7 +209,7 @@ Repositorio: `miguelarcangel-ctrl/inspeccion_contenedores-dpworld`, carpeta `las
 | --- | --- | --- | --- |
 | L0 · Pruebas en el repo (**hecha**: 11 grupos, 247 controles, `last-mile/tests/`) | Reconstruir las suites (full, ff, kb, agil, plz, bit, nt, cfg, impo, wa, push, hdr, uso) en `last-mile/tests/`, con un `run_tests.sh` | 0 | Todas en verde en local y antes de cada fusión |
 | L1 · Modo Last Mile (**hecha**: interruptor de módulos; chofer y bodega entran por el mismo login cuando existan sus módulos, L7 y L8) | Interruptor "Módulos activos" (FF encendido o apagado) en Configuración. Login con "Iniciar sesión", "Ingresar como chofer" e "Ingresar como bodega", con la tarjeta de Control de Horas | +0.1 KB | Con FF apagado no aparecen Cotizaciones ni Embarques en ningún perfil |
-| L2 · Perfil Coordinación con autonomía | Rol `coord` vinculado a una o más empresas. Mueve a ese perfil: asignar, reasignar, no-show, vencidos, cancelar. Quita "Por aprobar", "Revertir" y las reglas de aprobación como filtro. El admin queda en consulta | 0 | El coordinador asigna a sí mismo o a otro sin pasos intermedios; nada queda esperando al admin; todo en la bitácora |
+| L2 · Perfil Coordinación con autonomía · **hecha** | Rol `coord` vinculado a una o más empresas. Mueve a ese perfil: asignar, reasignar, no-show, vencidos, cancelar. Quita "Por aprobar", "Revertir" y las reglas de aprobación como filtro. El admin queda en consulta | 0 | El coordinador asigna a sí mismo o a otro sin pasos intermedios; nada queda esperando al admin; todo en la bitácora |
 | L3 · Carga de bookings por coordinación | Mismo formulario más "Cliente" y "Correo del cliente" (adjunto). Marca "Cargado por coordinación" con hora de llegada del correo | +0.1 KB por booking | El booking aparece en el tablero del cliente, del transportista y del admin |
 | L4 · Documentos | Lista por booking (D2), pendiente o recibido con adjunto. "Docs n/m" en la tarjeta, caja "Sin documentos", plazo de documentos en `limites()` y bloqueo de retiro si falta uno que bloquea | +0.2 KB por booking | Falta un documento → ámbar y luego rojo; importación sin levante → el chofer ve "Esperando documentos" |
 | L5 · Flota | En Configuración, "Flota" por transportista. Choferes: nombre, cédula (cifrada en el servidor), celular, licencia y vencimiento, puertos con vencimiento del acceso, activo. Camiones: placa, tipo, medida, seguro y revisión. Al asignar, la lista marca al que no cumple y explica el motivo | +0.3 KB por chofer | No se escribe chofer ni placa a mano en ningún flujo; se ve "Sin acceso a Manzanillo" y "Carnet vencido" |
