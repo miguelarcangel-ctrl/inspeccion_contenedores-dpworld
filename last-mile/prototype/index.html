@@ -75,7 +75,9 @@
       <button type="button" class="lg-btn lg-alt" data-act="lgCh" data-v="0">Volver</button>
       <p class="lg-note">Solo con tu cédula, sin contraseña. Si no puedes entrar, llama a coordinación de transporte.</p>
     </form>
-    <div class="lg-demo" id="lg-demoW"><span class="lg-lbl">Usuarios de prueba · contraseña «demo» · chofer: 8-745-1203</span><div id="lg-demo"></div></div>
+    <button type="button" class="lg-btn lg-alt" id="lg-bodBtn" data-act="lgBod" data-v="1">Ingresar como bodega</button>
+    <form id="lgBod" novalidate hidden></form>
+    <div class="lg-demo" id="lg-demoW"><span class="lg-lbl">Usuarios de prueba · contraseña «demo» · chofer: 8-745-1203 · bodega: Ana Morales 3-712-1045</span><div id="lg-demo"></div></div>
     <div class="login-footer">USO INTERNO EXCLUSIVO · DP WORLD PANAMÁ</div>
   </div>
 </div>
@@ -190,6 +192,7 @@ function migrate(){
   if(state.users&&!state.users.some(u=>u.role==='coord'))state.users.push(Object.assign({pass:'demo',active:true},USERS0.find(x=>x.role==='coord')));
   (state.confs||[]).forEach(f=>{if(f.status==='pendiente'){f.status='auto';const b=B(f.bookingId);if(b)b.containers.forEach(c=>{if(c.confId===f.id&&c.status==='confirmado'){c.status='asignado';stamp(c,'asignado');}});}});
   if(!state.flota)state.flota=seedFlota();
+  if(!state.bodegas)state.bodegas=[{id:'clp',n:'Bodega CLP',lugar:'Colón',personal:[['Ana Morales','3-712-1045'],['Rubén Castillo','8-799-3321'],['José Herrera','8-830-1188']].map(x=>({id:uid('bp'),n:x[0],ced:x[1],activo:true}))}];
   // tramos (L6): se arman con las horas que ya tiene cada contenedor
   if(!state.tramosV){(state.bookings||[]).forEach(b=>b.containers.forEach(c=>{if(c.tramos)return;const st=c.status;c.tramos=[];c.bod=null;
     ['retiro','bodega','transito','entregado','devuelto'].filter(k=>IDX[st]>=IDX[k]&&(!isImpo(b)||k!=='entregado')).forEach(k=>tramoSync(b,c,k));
@@ -217,14 +220,14 @@ function migrate(){
   if(ui.auth&&ui.role==='cliente'&&!ui.client)ui.client=(USERS[ui.user]||{}).client||'k1';
 }
 function syncRef(){CARRIERS=state.carriers;CN=Object.fromEntries(CARRIERS.map(c=>[c.id,c.name]));USERS=Object.fromEntries(state.users.map(x=>[x.u,x]));}
-const SECTIONS={chofer:[['main','Mis viajes']],cliente:[['main','Bookings Last Mile'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['config','Configuración']],ventas:[['cotiz','Cotizaciones'],['emb','Embarques'],['config','Configuración']],opsff:[['emb','Embarques'],['cotiz','Cotizaciones'],['bit','Bitácora'],['config','Configuración']],transportista:[['main','Bookings Last Mile'],['cal','Calendario'],['flota','Mi flota'],['config','Configuración']],coord:[['main','Panel'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']],bodega:[['main','Bookings Last Mile'],['cal','Calendario'],['rampas','Rampas'],['emb','Llegadas internacionales'],['bit','Bitácora'],['config','Configuración']],admin:[['main','Panel'],['cotiz','Cotizaciones'],['emb','Embarques'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']]};
+const SECTIONS={chofer:[['main','Mis viajes']],bodegaop:[['main','Hoy en bodega']],cliente:[['main','Bookings Last Mile'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['config','Configuración']],ventas:[['cotiz','Cotizaciones'],['emb','Embarques'],['config','Configuración']],opsff:[['emb','Embarques'],['cotiz','Cotizaciones'],['bit','Bitácora'],['config','Configuración']],transportista:[['main','Bookings Last Mile'],['cal','Calendario'],['flota','Mi flota'],['config','Configuración']],coord:[['main','Panel'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']],bodega:[['main','Bookings Last Mile'],['cal','Calendario'],['rampas','Rampas'],['emb','Llegadas internacionales'],['bit','Bitácora'],['config','Configuración']],admin:[['main','Panel'],['cotiz','Cotizaciones'],['emb','Embarques'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']]};
 
 /* Módulos activos: Last Mile siempre; Freight Forwarding (cotizaciones y embarques) se puede apagar en Configuración */
 const FF_SECS=['cotiz','emb'],FF_ROLES=['ventas','opsff'],FF_NT=['c_cot','c_eta','c_emb','c_tramo','f_sol','f_resp','f_dec','f_acc'];
 const ffOn=()=>!(state&&state.settings&&state.settings.mods&&state.settings.mods.ff===false);
 /* operación del Last Mile: el admin (DP World) y la coordinación de transporte */
 const OPS=r=>r==='admin'||r==='coord';
-const quien=()=>ui.role==='coord'?'Coordinación':ui.role==='chofer'?'Chofer '+((flota().choferes.find(x=>x.id===ui.chofer)||{}).n||''):'DP World';
+const quien=()=>ui.role==='coord'?'Coordinación':ui.role==='chofer'?'Chofer '+((flota().choferes.find(x=>x.id===ui.chofer)||{}).n||''):ui.role==='bodegaop'?'Bodega · '+((bodPers().find(x=>x.id===ui.bodPer)||{}).n||''):'DP World';
 const secsDe=r=>(SECTIONS[r]||[]).filter(x=>ffOn()||FF_SECS.indexOf(x[0])<0);
 
 /* Control de Rampas (bodega CLP): estados de la operación SALIDA mientras el contenedor está en bodega */
@@ -523,11 +526,11 @@ function renderRoles(){
   const tot=Object.keys(badge).reduce((n,k)=>n+(badge[k]||0),0),bg=document.querySelector('.hdr-burger');
   bg.classList.toggle('has-badge',tot>0);bg.dataset.n=tot||'';
   nav.innerHTML=secs.length<2?'':secs.map(x=>'<button class="tab'+(ui.sec===x[0]?' active':'')+'" role="tab" aria-selected="'+(ui.sec===x[0])+'" data-act="sec" data-k="'+x[0]+'">'+x[1]+(badge[x[0]]?'<span class="badge">'+badge[x[0]]+'</span>':'')+'</button>').join('');
-  document.getElementById('hdr-role').textContent=ui.role==='chofer'?'Chofer · '+((flota().choferes.find(x=>x.id===ui.chofer)||{}).n||''):ui.role==='transportista'?CN[ui.carrier]:ui.role==='cliente'?'Cliente · '+CL(ui.client).short:(USERS[ui.user]||{}).n||ui.role;
+  document.getElementById('hdr-role').textContent=ui.role==='bodegaop'?bodNom()+' · '+((bodPers().find(x=>x.id===ui.bodPer)||{}).n||''):ui.role==='chofer'?'Chofer · '+((flota().choferes.find(x=>x.id===ui.chofer)||{}).n||''):ui.role==='transportista'?CN[ui.carrier]:ui.role==='cliente'?'Cliente · '+CL(ui.client).short:(USERS[ui.user]||{}).n||ui.role;
   document.getElementById('drawerNotif').innerHTML='<span>Notificaciones</span><span class="ntf-tag'+(pushOn()?' on':'')+'">'+(pushOn()?'Activas':'Activar')+'</span>';
   document.getElementById('drawerWho').innerHTML='<span class="flbl">Sesión</span><b>'+esc(document.getElementById('hdr-role').textContent)+'</b>';
   const steps=[['cliente','Cliente crea booking'],['transportista','Transportista confirma ≤ 1 h'],['coord','Coordinación asigna o reasigna'],['transportista','Retiro de vacío → cola de rampa'],['bodega','Rampa: inspección, carga y sello'],['transportista','Entrega lleno y devuelve'],['cliente','Cliente ve todo bajo DP World']];
-  document.getElementById('flow').parentNode.style.display=ui.role==='chofer'?'none':'';
+  document.getElementById('flow').parentNode.style.display=ui.role==='chofer'||ui.role==='bodegaop'?'none':'';
   document.getElementById('flow').innerHTML=steps.map((s,i)=>'<li class="'+(s[0]===ui.role?'on':'')+'"><b>'+(i+1)+'</b>'+s[1]+'</li>').join('');
 }
 /* ===== CLIENTE ===== */
@@ -1304,7 +1307,7 @@ function doAdv(bid,cid,to){
    el aviso lo muestra el service worker de este mismo dispositivo. En producción el evento se guarda en
    Supabase y una Edge Function lo envía con web-push a cada dispositivo suscrito (ver sw.js). */
 const PUSH_KEY='dpw-lastmile-push';
-const uName=u=>{const x=USERS[u],ch=!x&&state.flota&&state.flota.choferes.find(y=>y.id===u);if(ch)return ch.n+' · chofer';return !x?u:x.role==='transportista'?CN[x.carrier]:x.role==='cliente'?CL(x.client).name:x.n;};
+const uName=u=>{const x=USERS[u],ch=!x&&state.flota&&state.flota.choferes.find(y=>y.id===u),bp=!x&&!ch&&state.bodegas&&bodPers().find(y=>y.id===u);if(ch)return ch.n+' · chofer';if(bp)return bp.n+' · bodega';return !x?u:x.role==='transportista'?CN[x.carrier]:x.role==='cliente'?CL(x.client).name:x.n;};
 /* catálogo de avisos: cada usuario enciende o apaga los que necesita (Configuración o Notificaciones).
    El aviso se clasifica por rol y título; si no está en el catálogo, siempre se envía. */
 const NT=[
@@ -1404,7 +1407,7 @@ function pushActivate(){
 }
 
 /* ===== configuración: tema y administración de clientes, transportistas y usuarios ===== */
-const ROLES={chofer:'Chofer',cliente:'Cliente',coord:'Coordinación de transporte',transportista:'Transportista',bodega:'Bodega',ventas:'Ventas FF',opsff:'Operaciones FF',admin:'Admin DP World'};
+const ROLES={chofer:'Chofer',bodegaop:'Personal de bodega',cliente:'Cliente',coord:'Coordinación de transporte',transportista:'Transportista',bodega:'Bodega',ventas:'Ventas FF',opsff:'Operaciones FF',admin:'Admin DP World'};
 const KINDS={clientes:{t:'Clientes',one:'cliente'},transportistas:{t:'Transportistas',one:'transportista'},usuarios:{t:'Usuarios',one:'usuario'}};
 const theme=()=>ui.theme==='light'?'light':'dark';
 function applyTheme(){document.body.classList.toggle('theme-light',theme()==='light');}
@@ -1650,10 +1653,12 @@ function bodEst(bid,cid){
   const b=B(bid),c=b.containers.find(x=>x.id===cid);if(lugar(b,c)!=='bodega')return;
   const e=document.getElementById('be-'+cid).value,m=document.getElementById('bm-'+cid).value.trim(),x=BOD_E[tk(b)].find(y=>y[0]===e);
   if(x[2]&&!m){toast('Escribe el motivo de «'+x[1]+'».',true);return;}
-  const now=Date.now();c.bod=c.bod||{hist:[]};Object.assign(c.bod,{estado:e,desde:now,motivo:x[2]?m:''});(c.bod.hist=c.bod.hist||[]).push({e:e,at:now,u:ui.user,m:m});
-  log('Bodega: '+x[1].toLowerCase()+' · '+b.ref+' #'+c.seq+(m?' · '+m:''));
+  bodSet(b,c,e,m);commit();toast('Estado en bodega: '+x[1]+'.');
+}
+function bodSet(b,c,e,m){
+  const x=BOD_E[tk(b)].find(y=>y[0]===e),now=Date.now();c.bod=c.bod||{hist:[]};Object.assign(c.bod,{estado:e,desde:now,motivo:x[2]?m:''});(c.bod.hist=c.bod.hist||[]).push({e:e,at:now,u:ui.user,m:m});
+  log((ui.role==='bodegaop'?quien():'Bodega')+': '+x[1].toLowerCase()+' · '+b.ref+' #'+c.seq+(m?' · '+m:''),[c.number]);
   if(x[2])notify(['coord','admin'],'Inconveniente en bodega',x[1]+' · '+(c.number||'#'+c.seq)+' · '+b.ref+(m?' · '+m:''),b.id);
-  commit();toast('Estado en bodega: '+x[1]+'.');
 }
 function asig2Form(bid,cid,car,n){
   n=+n||2;const b=B(bid),c=b.containers.find(x=>x.id===cid),imp=isImpo(b),cur=n===1?c.carrierId:car||(T2(c)&&T2(c).carrierId)||c.carrierId;
@@ -1775,6 +1780,103 @@ function chLogin(){
   Object.assign(ui,{auth:true,user:ch.id,role:'chofer',chofer:ch.id,carrier:ch.carrierId,client:null,sec:'main',chV:'',chInc:''});usoIngreso(ch.id);
   document.getElementById('lg-ced').value='';save();render();window.scrollTo(0,0);
 }
+/* ===== MÓDULO BODEGA (L8): entra bodega → nombre → cédula; «Hoy en bodega»; estados con tiempo; carga o descarga completa ===== */
+let lgB={paso:0};
+const bodPers=()=>((state.bodegas||[])[0]||{personal:[]}).personal;
+const bodNom=()=>((state.bodegas||[])[0]||{}).n||'Bodega';
+const durTxt=ms=>{const m=Math.max(0,Math.round(ms/MIN)),h=Math.floor(m/60);return h?h+' h '+(m%60)+' min':m+' min';};
+const BK_MOT={expo:['Falta mercancía','Contenedor dañado o sucio','No pasó la inspección','Sin personal o equipo','Otro'],impo:['Sello no coincide','Contenedor dañado','Mercancía dañada','Sin personal o equipo','Otro']};
+function lgBodRender(){
+  const f=document.getElementById('lgBod'),on=lgB.paso>0;f.hidden=!on;
+  ['lgForm','lg-chBtn','lg-bodBtn','lg-demoW'].forEach(i=>document.getElementById(i).hidden=on);
+  document.getElementById('lg-err').classList.remove('show');if(!on){f.innerHTML='';return;}
+  const B0=state.bodegas||[],bd=B0.find(x=>x.id===lgB.bod),pe=bd&&bd.personal.find(x=>x.id===lgB.per);
+  const hoy=b0=>state.bookings.reduce((n,b)=>n+b.containers.filter(c=>['rutaBod','bodega','listo','asig2'].indexOf(lugar(b,c))>=0).length,0);
+  f.innerHTML=lgB.paso===1?'<p class="lg-lbl lg-q">¿En qué bodega estás?</p>'+B0.map(x=>'<button type="button" class="lg-btn lg-alt lg-pick" data-act="lgBodSel" data-k="bod" data-v="'+x.id+'">'+esc(x.n)+' · '+esc(x.lugar)+'<small>'+hoy(x)+' contenedores hoy</small></button>').join('')+'<button type="button" class="lg-btn lg-alt" data-act="lgBod" data-v="0">Volver</button>'
+   :lgB.paso===2?'<p class="lg-lbl lg-q">'+esc(bd.n)+' · ¿quién eres?</p>'+bd.personal.filter(x=>x.activo!==false).map(x=>'<button type="button" class="lg-btn lg-alt" data-act="lgBodSel" data-k="per" data-v="'+x.id+'">'+esc(x.n)+'</button>').join('')+'<button type="button" class="lg-btn lg-alt" data-act="lgBod" data-v="1">Volver</button>'
+   :'<p class="lg-lbl lg-q">Hola, '+esc(pe.n.split(' ')[0])+'</p><div class="lg-fg"><label class="lg-lbl" for="lg-bced">Escribe tu cédula</label><input type="text" class="lg-in lg-ced" id="lg-bced" placeholder="3-712-1045" autocomplete="off"></div><button class="lg-btn" type="submit">Entrar a la bodega</button><button type="button" class="lg-btn lg-alt" data-act="lgBodSel" data-k="bod" data-v="'+bd.id+'">Volver</button>';
+  if(lgB.paso===3)document.getElementById('lg-bced').focus();
+}
+function bodLogin(){
+  const bd=(state.bodegas||[]).find(x=>x.id===lgB.bod),pe=bd&&bd.personal.find(x=>x.id===lgB.per),v=document.getElementById('lg-bced').value.trim().toUpperCase().replace(/\s+/g,''),err=document.getElementById('lg-err');
+  if(!pe||pe.activo===false||pe.ced!==v){err.textContent='La cédula no coincide con '+(pe?pe.n:'esa persona')+'. Revisa o llama a coordinación.';err.classList.add('show');return;}
+  Object.assign(ui,{auth:true,user:pe.id,role:'bodegaop',bodPer:pe.id,client:null,sec:'main',bkV:''});usoIngreso(pe.id);
+  lgB={paso:0};lgBodRender();save();render();window.scrollTo(0,0);
+}
+function bkLista(){
+  const o={en:[],llega:[],listo:[],hecho:[]},now=Date.now();
+  state.bookings.forEach(b=>b.containers.forEach(c=>{const lg=lugar(b,c);
+    if(lg==='bodega')o.en.push({b,c});else if(lg==='rutaBod')o.llega.push({b,c});
+    else if((lg==='listo'||lg==='asig2'))o.listo.push({b,c});
+    if(c.bod&&c.bod.estado==='completa'&&now-c.bod.desde<DAY)o.hecho.push({b,c});}));
+  return o;
+}
+function bkCard(x,tipo){
+  const {b,c}=x,imp=isImpo(b),t1=T1(c)||{},bd=c.bod||{},sem=semBk(b,[c]),lim=imp?'Retención vence '+fCorto(b.delTo)+' '+hm(b.delTo):'Entregar lleno hasta '+fCorto(b.delTo)+' '+hm(b.delTo);
+  const est=tipo==='en'?(bd.estado&&bd.estado!=='llego'?bodLbl(b,bd.estado)+' · '+durTxt(Date.now()-bd.desde):(imp?'Por descargar':'Por cargar'))+' · '+sem[1]:tipo==='llega'?(imp?'Lleno':'Vacío')+' en camino':tipo==='listo'?(T2(c)?'Chofer '+T2(c).driver+' asignado':'Esperando chofer de coordinación'):'';
+  return '<button class="ch-card '+(tipo==='en'?sem[0]:'ok mute')+'" data-act="bkV" data-v="c:'+b.id+'|'+c.id+'"'+(tipo==='en'?'':' disabled')+'><span class="ch-row"><span class="ch-ref">'+esc(b.ref)+'</span><span class="tag">'+(imp?'Importación':'Exportación')+'</span></span>'+
+    '<span class="ch-cn">'+esc(c.number||'Contenedor '+c.seq)+' · '+esc(b.size)+'</span>'+
+    '<span class="ch-rt">'+(tipo==='llega'?'Retirado '+(t1.ret?hm(t1.ret):'')+' · chofer '+esc(t1.driver||'—'):'Llegó '+(t1.ent?fCorto(t1.ent)+' '+hm(t1.ent):'—')+' · chofer '+esc(t1.driver||'—'))+'</span>'+(tipo==='en'?'<span class="ch-rt">'+esc(lim)+'</span>':'')+
+    '<span class="ch-st '+(tipo==='en'?sem[0]:'mute')+'">'+esc(est)+'</span></button>';
+}
+function vBodOp(){
+  const pe=bodPers().find(x=>x.id===ui.bodPer);if(!pe)return '<section class="view ch"><div class="empty">Ya no estás en el personal de bodega. Llama a coordinación.</div></section>';
+  const v=ui.bkV||'',find=k=>{const [bid,cid]=k.split('|'),b=B(bid);return b?{b:b,c:b.containers.find(x=>x.id===cid)}:null;};
+  if(v.indexOf('sello:')===0){const x=find(v.slice(6));if(x){const {b,c}=x;return '<section class="view ch"><button class="ch-back" data-act="bkV" data-v="">‹ Hoy en bodega</button><div class="ch-ok"><b>Carga completa · '+hm((c.bod||{}).desde)+'</b>'+esc(c.number||'')+' · ya lo ve coordinación de transporte para asignar el chofer que lo lleva al puerto.</div>'+
+    '<p class="ch-sub">¿Ya tiene sello? Si se sella al enganchar, déjalo para después.</p><label class="f"><span class="flbl">Sello (opcional)</span><input class="fin ch-in" id="bk-sello" inputmode="numeric" placeholder="Número de sello" value="'+esc(c.seal||'')+'"></label>'+
+    '<div class="ch-big"><button class="ch-btn ch-navy ch-mid" data-act="bkSello" data-b="'+b.id+'" data-c="'+c.id+'" data-v="1">Guardar sello</button><button class="ch-btn ch-ghost" data-act="bkSello" data-b="'+b.id+'" data-c="'+c.id+'" data-v="0">Sin sello por ahora</button></div></section>';}}
+  if(v.indexOf('mot:')===0){const [bid,cid,e]=v.slice(4).split('|'),x=find(bid+'|'+cid);if(x){const {b}=x,lbl=bodLbl(b,e);
+    return '<section class="view ch"><button class="ch-back" data-act="bkV" data-v="c:'+bid+'|'+cid+'">‹ Volver</button><h1 class="ch-h1">'+esc(lbl)+' · ¿qué pasó?</h1><p class="ch-sub">Le llega al momento a coordinación de transporte y a DP World.</p>'+
+      BK_MOT[tk(b)].map(o=>'<button class="ch-opt" data-act="bkMot" data-v="'+esc(o)+'">'+esc(o)+'</button>').join('')+'</section>';}}
+  if(v.indexOf('c:')===0){const x=find(v.slice(2));if(x&&lugar(x.b,x.c)==='bodega'){const {b,c}=x,imp=isImpo(b),bd=c.bod||{},t1=T1(c)||{},sem=semBk(b,[c]),cg=b.cargo||{},planned=(cg.skus||[]).reduce((n,y)=>n+(y.q||0),0);
+    return '<section class="view ch ch-'+sem[0]+'"><button class="ch-back" data-act="bkV" data-v="">‹ Hoy en bodega</button>'+
+      '<div class="ch-head"><div class="ch-row"><span class="ch-ref">'+esc(b.ref)+'</span><span class="tag">'+(imp?'Importación':'Exportación')+'</span></div><div class="ch-cn">'+esc(c.number||'')+' · '+esc(b.size)+'</div>'+
+      '<div class="ch-grid"><div><span>Carga</span><b>'+(imp?(cg.bultos||'—')+' bultos':(planned?planned.toLocaleString('es-PA')+' cajas':'—'))+' · '+esc(cg.desc||'')+'</b></div><div><span>Llegó</span><b>'+(t1.ent?fCorto(t1.ent)+' '+hm(t1.ent):'—')+'</b></div><div><span>'+(imp?'Retención vence':'Entregar lleno')+'</span><b>'+fCorto(b.delTo)+' '+hm(b.delTo)+'</b></div><div><span>Cliente</span><b>'+esc(CL(cli(b)).short)+'</b></div>'+(imp&&c.seal?'<div><span>Sello de llegada</span><b>'+esc(c.seal)+'</b></div>':'')+'</div><div class="ch-st '+sem[0]+'">'+esc(sem[1])+'</div></div>'+
+      (cg.notes?'<p class="ch-sub">'+esc(cg.notes)+'</p>':'')+'<div class="ch-lbl">Estado en bodega</div>'+
+      BOD_E[tk(b)].map(y=>'<button class="ch-opt'+(bd.estado===y[0]?' on':'')+(y[2]?' alt':'')+'" data-act="bkEst" data-b="'+b.id+'" data-c="'+c.id+'" data-e="'+y[0]+'" aria-pressed="'+(bd.estado===y[0])+'">'+esc(y[1])+(bd.estado===y[0]?'<small>Desde '+hm(bd.desde)+' · '+durTxt(Date.now()-bd.desde)+(bd.motivo?' · '+esc(bd.motivo):'')+'</small>':'')+'</button>').join('')+
+      '<div class="ch-big"><button class="ch-btn ch-green" data-act="bkFin" data-b="'+b.id+'" data-c="'+c.id+'">'+BOD_FIN[tk(b)]+'</button></div></section>';}}
+  const L=bkLista(),sec=(t,a,tp,vac)=>'<div class="ch-lbl">'+t+' · '+a.length+'</div>'+(a.length?a.map(x=>bkCard(x,tp)).join(''):'<p class="ch-sub">'+vac+'</p>');
+  L.en.sort((a,z)=>({bad:0,warn:1,ok:2}[semBk(a.b,[a.c])[0]]-{bad:0,warn:1,ok:2}[semBk(z.b,[z.c])[0]]));
+  return '<section class="view ch"><h1 class="ch-h1">Hoy en bodega</h1><p class="ch-sub">Toca el contenedor que estás trabajando.</p>'+
+    sec('En bodega · por cargar o descargar',L.en,'en','Nada en bodega ahora.')+sec('Por llegar',L.llega,'llega','Nada en camino.')+sec('Listos · esperando que salgan',L.listo,'listo','Nada esperando chofer.')+
+    '<div class="ch-lbl">Completados hoy · '+L.hecho.length+'</div><p class="ch-sub">'+(L.hecho.map(x=>esc(x.c.number||x.b.ref)).join(' · ')||'Todavía ninguno.')+'</p></section>';
+}
+function bkEst(bid,cid,e){
+  const b=B(bid),c=b.containers.find(x=>x.id===cid),x=BOD_E[tk(b)].find(y=>y[0]===e);if(!x||lugar(b,c)!=='bodega')return;
+  if(x[2]){ui.bkV='mot:'+bid+'|'+cid+'|'+e;save();render();window.scrollTo(0,0);return;}
+  bodSet(b,c,e,'');commit();toast(x[1]+'.');
+}
+function bkMotDo(m){
+  const [bid,cid,e]=(ui.bkV||'').slice(4).split('|'),b=B(bid),c=b&&b.containers.find(x=>x.id===cid);if(!c||lugar(b,c)!=='bodega')return;
+  bodSet(b,c,e,m);ui.bkV='c:'+bid+'|'+cid;commit();toast('Enviado a coordinación.');
+}
+function bkFin(bid,cid){
+  const b=B(bid),c=b.containers.find(x=>x.id===cid),imp=isImpo(b),cg=b.cargo||{};if(lugar(b,c)!=='bodega')return;
+  if(imp){c.loaded=cg.bultos||null;c.recv={wms:'',nov:(c.bod&&c.bod.estado==='sello')?'Sello no coincide':'Sin novedad',nota:(c.bod&&c.bod.motivo)||''};}
+  else c.loaded=(cg.skus||[]).reduce((n,y)=>n+(y.q||0),0)||null;
+  c.ramp=null;c.rampa=null;c.status='bodega';stamp(c,'bodega');tramoSync(b,c,'bodega');
+  log(quien()+': '+BOD_FIN[tk(b)].toLowerCase()+' · '+b.ref+' #'+c.seq+(c.number?' ('+c.number+')':''),[c.number]);
+  notifyAdv(b,'bodega',1,c.carrierId,c.number);
+  ui.bkV=imp?'':'sello:'+bid+'|'+cid;commit();window.scrollTo(0,0);if(imp)toast('Descarga completa. Coordinación ya puede asignar el chofer del vacío.');
+}
+function bkSello(bid,cid,con){
+  const b=B(bid),c=b.containers.find(x=>x.id===cid);
+  if(con){const v=document.getElementById('bk-sello').value.trim();if(!v){toast('Escribe el número de sello o elige «Sin sello por ahora».',true);return;}c.seal=v;log(quien()+' registró el sello '+v+' · '+b.ref+' #'+c.seq,[c.number]);}
+  ui.bkV='';commit();toast(con?'Sello guardado.':'Queda sin sello; se puede poner al enganchar.');
+}
+function bpPanel(){
+  const L=bodPers();
+  return '<div class="panel"><h2 class="psect-title">Personal de bodega · '+esc(bodNom())+'</h2><p class="muted" style="margin:0;font-size:13px">Entran con «Ingresar como bodega»: eligen la bodega, su nombre y escriben su cédula.</p>'+
+    '<div class="tw"><table class="t" style="min-width:0"><thead><tr><th>Nombre</th><th>Cédula</th><th>Estado</th><th></th></tr></thead><tbody>'+L.map(x=>'<tr><td><b>'+esc(x.n)+'</b></td><td class="mono">'+esc(cedMask(x.ced))+'</td><td>'+(x.activo===false?'<span class="cli-badge off">Inactivo</span>':'<span class="cli-badge on">Activo</span>')+'</td><td class="r"><button class="btn-p btn-navy inl" data-act="bpTog" data-id="'+x.id+'">'+(x.activo===false?'Activar':'Desactivar')+'</button></td></tr>').join('')+'</tbody></table></div>'+
+    '<div class="fgrid"><label class="f"><span class="flbl">Nombre</span><input class="fin" id="bp-n"></label><label class="f"><span class="flbl">Cédula</span><input class="fin mono" id="bp-ced" placeholder="8-745-1203"></label></div><div class="row"><button class="btn-p btn-green inl" data-act="bpAdd">Agregar persona</button><span class="err" id="bp-err"></span></div></div>';
+}
+function bpAdd(){
+  const n=document.getElementById('bp-n').value.trim(),ced=document.getElementById('bp-ced').value.trim().toUpperCase(),err=document.getElementById('bp-err');
+  if(!n)return err.textContent='Escribe el nombre.';
+  if(!/^(\d{1,2}|E|N|PE|EE|PI)-\d{1,4}-\d{1,6}$/.test(ced))return err.textContent='La cédula debe tener el formato 8-745-1203.';
+  if(bodPers().some(x=>x.ced===ced))return err.textContent='Ya hay alguien con esa cédula.';
+  bodPers().push({id:uid('bp'),n:n,ced:ced,activo:true});log(quien()+' agregó a '+n+' al personal de bodega');commit();toast(n+' agregado.');
+}
 function vConfig(){
   const adm=ui.role==='admin',tab=KINDS[ui.cfgTab]?ui.cfgTab:'clientes';
   let h='<section class="view"><div class="vhead"><div><h1 class="sc-title">Configuración</h1><p class="sc-sub">'+(adm?'Apariencia de la app y administración de clientes, transportistas y usuarios.':'Apariencia de la app.')+'</p></div></div>'+
@@ -1786,6 +1888,7 @@ function vConfig(){
   if(adm)h+='<div class="panel"><h2 class="psect-title">Módulos activos</h2><p class="muted" style="margin:0;font-size:13px">Last Mile siempre está encendido. Apaga Freight Forwarding para usar la app solo como Last Mile y coordinación de transporte: se ocultan Cotizaciones y Embarques en todos los perfiles y Ventas FF y Operaciones FF no pueden entrar. Los datos se conservan.</p>'+
    '<div class="mods"><div class="mod"><div><b>Last Mile</b><span class="muted">Bookings, transporte, plazos, calendario, reportes</span></div><span class="cli-badge on">Siempre encendido</span></div>'+
    '<div class="mod"><div><b>Freight Forwarding</b><span class="muted">Cotizaciones y embarques internacionales</span></div><button type="button" class="btn-p '+(ffOn()?'btn-red':'btn-green')+' inl" data-act="modFF" aria-pressed="'+ffOn()+'">'+(ffOn()?'Apagar':'Encender')+'</button></div></div></div>';
+  if(OPS(ui.role)||ui.role==='bodega')h+=bpPanel();
   if(adm)h+=usoPanel();
   if(adm)h+='<div class="panel"><div class="cfg-head"><div class="htabs" role="tablist" aria-label="Administración">'+Object.keys(KINDS).map(k=>'<button class="htab'+(tab===k?' active':'')+'" role="tab" aria-selected="'+(tab===k)+'" data-act="cfgTab" data-v="'+k+'">'+KINDS[k].t+' <span class="psect-cnt">'+cfgList(k).length+'</span></button>').join('')+'</div>'+
    '<button class="btn-p btn-green inl" data-act="cfgEdit" data-k="'+tab+'">+ Nuevo '+KINDS[tab].one+'</button></div>'+cfgTable(tab)+
@@ -1800,7 +1903,7 @@ function cfgForm(kind,id){
     '<label class="f"><span class="flbl">Reefer</span><select class="fin" id="cf-reefer"><option value="0">No</option><option value="1"'+(x&&x.reefer?' selected':'')+'>Sí</option></select></label>'+
     f('docVence','Documentos vigentes hasta',toPa(x?x.docVence:Date.now()+180*DAY).slice(0,10),'date')+f('docNota','Nota de documentos',x&&x.docNota);
   else body=f('u','Usuario',x&&x.u,'text',' autocomplete="off" autocapitalize="none"')+f('n','Nombre',x&&x.n)+
-    '<label class="f"><span class="flbl">Rol</span><select class="fin" id="cf-role">'+Object.keys(ROLES).filter(r=>r!=='chofer').map(r=>'<option value="'+r+'"'+((x?x.role:'cliente')===r?' selected':'')+'>'+ROLES[r]+'</option>').join('')+'</select></label>'+
+    '<label class="f"><span class="flbl">Rol</span><select class="fin" id="cf-role">'+Object.keys(ROLES).filter(r=>r!=='chofer'&&r!=='bodegaop').map(r=>'<option value="'+r+'"'+((x?x.role:'cliente')===r?' selected':'')+'>'+ROLES[r]+'</option>').join('')+'</select></label>'+
     '<label class="f" id="cf-emp-w"><span class="flbl">Empresa</span><select class="fin" id="cf-emp">'+empOpts(x?x.role:'cliente',x&&(x.client||x.carrier))+'</select></label>'+
     '<label class="f"><span class="flbl">'+(x?'Nueva contraseña':'Contraseña')+'</span><input class="fin" id="cf-pass" type="password" autocomplete="new-password" placeholder="'+(x?'Déjala vacía para no cambiarla':'Mínimo 4 caracteres')+'"></label>'+
     '<label class="cfg-show"><input type="checkbox" data-act="cfgShow"> Mostrar contraseña</label>';
@@ -2463,7 +2566,7 @@ function render(){
   renderRoles();
   const v=document.getElementById('view');
   const sy=window.scrollY;
-  v.innerHTML=ui.sec==='bit'?vBit():ui.sec==='cotiz'?vCotiz():ui.sec==='emb'?vEmb():ui.sec==='config'?vConfig():ui.sec==='cal'?vCal():ui.sec==='reportes'?vReportes():ui.sec==='rampas'?vRampas():ui.sec==='flota'?vFlota():ui.role==='chofer'?vChofer():ui.role==='cliente'?vCliente():ui.role==='bodega'?vBodega():ui.role==='transportista'?vTrans():vAdmin();
+  v.innerHTML=ui.sec==='bit'?vBit():ui.sec==='cotiz'?vCotiz():ui.sec==='emb'?vEmb():ui.sec==='config'?vConfig():ui.sec==='cal'?vCal():ui.sec==='reportes'?vReportes():ui.sec==='rampas'?vRampas():ui.sec==='flota'?vFlota():ui.role==='bodegaop'?vBodOp():ui.role==='chofer'?vChofer():ui.role==='cliente'?vCliente():ui.role==='bodega'?vBodega():ui.role==='transportista'?vTrans():vAdmin();
   accordion(v);
   kbFit();
   window.scrollTo(0,sy);
@@ -2520,7 +2623,16 @@ document.addEventListener('click',e=>{
    case 'bodEst':bodEst(t.dataset.b,t.dataset.c);break;
    case 'asig2':asig2Form(t.dataset.b,t.dataset.c,t.dataset.car,t.dataset.n);break;
    case 'asig2Do':asig2Do(t.dataset.b,t.dataset.c,t.dataset.car,t.dataset.n);break;
-   case 'lgCh':{const on=t.dataset.v==='1';document.getElementById('lgForm').hidden=on;document.getElementById('lgCh').hidden=!on;document.getElementById('lg-chBtn').hidden=on;document.getElementById('lg-demoW').hidden=on;document.getElementById('lg-err').classList.remove('show');if(on)document.getElementById('lg-ced').focus();break;}
+   case 'lgBod':lgB={paso:t.dataset.v==='1'?1:0};lgBodRender();break;
+   case 'lgBodSel':if(t.dataset.k==='bod')lgB={paso:2,bod:t.dataset.v};else lgB.per=t.dataset.v,lgB.paso=3;lgBodRender();break;
+   case 'bkV':ui.bkV=t.dataset.v||'';save();render();window.scrollTo(0,0);break;
+   case 'bkEst':bkEst(t.dataset.b,t.dataset.c,t.dataset.e);break;
+   case 'bkMot':bkMotDo(t.dataset.v);break;
+   case 'bkFin':bkFin(t.dataset.b,t.dataset.c);break;
+   case 'bkSello':bkSello(t.dataset.b,t.dataset.c,t.dataset.v==='1');break;
+   case 'bpAdd':bpAdd();break;
+   case 'bpTog':{const x=bodPers().find(y=>y.id===t.dataset.id);if(x){x.activo=x.activo===false;log(quien()+(x.activo?' activó':' desactivó')+' a '+x.n+' en bodega');commit();}break;}
+   case 'lgCh':{const on=t.dataset.v==='1';lgB={paso:0};lgBodRender();document.getElementById('lgForm').hidden=on;document.getElementById('lgCh').hidden=!on;document.getElementById('lg-chBtn').hidden=on;document.getElementById('lg-bodBtn').hidden=on;document.getElementById('lg-demoW').hidden=on;document.getElementById('lg-err').classList.remove('show');if(on)document.getElementById('lg-ced').focus();break;}
    case 'chV':ui.chV=t.dataset.v||'';save();render();window.scrollTo(0,0);break;
    case 'chMark':chMark(t.dataset.b,t.dataset.c,+t.dataset.n);break;
    case 'chEirSave':chEirSave();break;
@@ -2556,7 +2668,7 @@ document.addEventListener('click',e=>{
    case 'themeToggle':ui.theme=theme()==='light'?'dark':'light';save();render();break;
    case 'sec':closeModal();if(document.getElementById('drawer').classList.contains('open'))menu(false);ui.sec=t.dataset.k;ui.semF='';save();render();window.scrollTo(0,0);break;
    case 'demo':document.getElementById('lg-user').value=t.dataset.u;document.getElementById('lg-pass').value='demo';document.getElementById('lg-pass').focus();break;
-   case 'logout':closeModal();document.getElementById('toasts').innerHTML='';ui.auth=false;ui.user='';ui.chofer=null;ui.chV='';['lgForm','lg-chBtn','lg-demoW'].forEach(i=>document.getElementById(i).hidden=false);document.getElementById('lgCh').hidden=true;save();render();break;
+   case 'logout':closeModal();document.getElementById('toasts').innerHTML='';ui.auth=false;ui.user='';ui.chofer=null;ui.chV='';['lgForm','lg-chBtn','lg-bodBtn','lg-demoW'].forEach(i=>document.getElementById(i).hidden=false);document.getElementById('lgCh').hidden=true;lgB={paso:0};lgBodRender();ui.bodPer=null;ui.bkV='';save();render();break;
    case 'rtap':ov.dataset.detail='';rampModal(t.dataset.b,t.dataset.c);break;
    case 'rfree':ov.dataset.detail='';freeModal(t.dataset.r);break;
    case 'toRamp':{const b=B(t.dataset.b),c=b.containers.find(x=>x.id===t.dataset.c),r=t.dataset.r;
@@ -2658,6 +2770,7 @@ document.addEventListener('pointermove',tipShow);document.addEventListener('focu
 document.addEventListener('toggle',e=>{const x=e.target;if(x.matches&&x.matches('details.sec-acc')){ui.secOpen[x.dataset.key]=x.open;save();return;}},true);
 document.addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.bkr')){if(d.open)ui.open[d.dataset.key]=1;else delete ui.open[d.dataset.key];save();}},true);
 document.getElementById('lgCh').addEventListener('submit',e=>{e.preventDefault();chLogin();});
+document.getElementById('lgBod').addEventListener('submit',e=>{e.preventDefault();bodLogin();});
 window.addEventListener('online',()=>{if((state.chCola||[]).length){const n=state.chCola.length;state.chCola=[];save();if(ui.auth)render();toast(n+' marca'+(n>1?'s':'')+' enviada'+(n>1?'s':'')+' con la hora real.');}});
 document.getElementById('lgForm').addEventListener('submit',e=>{
   e.preventDefault();
