@@ -146,6 +146,7 @@ function migrate(){
   // coordinación de transporte (empresa tercerizada): usuario de ejemplo y sin aprobaciones pendientes del admin
   if(state.users&&!state.users.some(u=>u.role==='coord'))state.users.push(Object.assign({pass:'demo',active:true},USERS0.find(x=>x.role==='coord')));
   (state.confs||[]).forEach(f=>{if(f.status==='pendiente'){f.status='auto';const b=B(f.bookingId);if(b)b.containers.forEach(c=>{if(c.confId===f.id&&c.status==='confirmado'){c.status='asignado';stamp(c,'asignado');}});}});
+  if(!state.flota)state.flota=seedFlota();
   // documentos (L4): los bookings de ejemplo ya en operación traen sus documentos; los nuevos quedan pendientes
   if(!state.docsV){(state.bookings||[]).forEach(b=>{b.dchk=b.dchk||{};const at=b.createdAt||Date.now(),mx=Math.max.apply(null,b.containers.map(c=>IDX[c.status]));
     if(isImpo(b)){if(b.aduana&&b.aduana.bl)b.dchk.fac={at:at,by:'cliente'};}
@@ -164,7 +165,7 @@ function migrate(){
   if(ui.auth&&ui.role==='cliente'&&!ui.client)ui.client=(USERS[ui.user]||{}).client||'k1';
 }
 function syncRef(){CARRIERS=state.carriers;CN=Object.fromEntries(CARRIERS.map(c=>[c.id,c.name]));USERS=Object.fromEntries(state.users.map(x=>[x.u,x]));}
-const SECTIONS={cliente:[['main','Bookings Last Mile'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['config','Configuración']],ventas:[['cotiz','Cotizaciones'],['emb','Embarques'],['config','Configuración']],opsff:[['emb','Embarques'],['cotiz','Cotizaciones'],['bit','Bitácora'],['config','Configuración']],transportista:[['main','Bookings Last Mile'],['cal','Calendario'],['config','Configuración']],coord:[['main','Panel'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']],bodega:[['main','Bookings Last Mile'],['cal','Calendario'],['rampas','Rampas'],['emb','Llegadas internacionales'],['bit','Bitácora'],['config','Configuración']],admin:[['main','Panel'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']]};
+const SECTIONS={cliente:[['main','Bookings Last Mile'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['config','Configuración']],ventas:[['cotiz','Cotizaciones'],['emb','Embarques'],['config','Configuración']],opsff:[['emb','Embarques'],['cotiz','Cotizaciones'],['bit','Bitácora'],['config','Configuración']],transportista:[['main','Bookings Last Mile'],['cal','Calendario'],['flota','Mi flota'],['config','Configuración']],coord:[['main','Panel'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']],bodega:[['main','Bookings Last Mile'],['cal','Calendario'],['rampas','Rampas'],['emb','Llegadas internacionales'],['bit','Bitácora'],['config','Configuración']],admin:[['main','Panel'],['cotiz','Cotizaciones'],['emb','Embarques'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']]};
 
 /* Módulos activos: Last Mile siempre; Freight Forwarding (cotizaciones y embarques) se puede apagar en Configuración */
 const FF_SECS=['cotiz','emb'],FF_ROLES=['ventas','opsff'],FF_NT=['c_cot','c_eta','c_emb','c_tramo','f_sol','f_resp','f_dec','f_acc'];
@@ -1186,13 +1187,13 @@ function sendConfirm(id){
   toast(rg.auto?'Aprobado automáticamente. Ya puedes agendar la hora de retiro.':'Enviado a revisión de DP World: '+(f.motivos[0]||'aprobación automática apagada')+'.',!rg.auto);
 }
 const STEP={
-  retiro:{t:'Retiro de vacío',fields:[['num','Número de contenedor','text',true],['drv','Chofer','text',true],['plt','Placa del cabezal','text',true]],proof:'EIR retiro'},
+  retiro:{t:'Retiro de vacío',fields:[['num','Número de contenedor','text',true],['drv','Chofer','text',true],['plt','Camión','text',true]],proof:'EIR retiro'},
   bodega:{t:'Cargado en bodega',fields:[['seal','Número de sello','text',true],['box','Cajas cargadas','number',true]],proof:'Foto puerta + sello'},
   transito:{t:'En tránsito',fields:[],proof:null},
   entregado:{t:'Entregado lleno',fields:[],proof:'EIR entrega lleno'},
   devuelto:{t:'Devuelto',fields:[],proof:null}};
 const STEP_I={
-  retiro:{t:'Retiro lleno en puerto',fields:[['num','Número de contenedor','text',true],['drv','Chofer','text',true],['plt','Placa del cabezal','text',true],['seal','Sello de la naviera','text',true]],proof:'EIR retiro lleno'},
+  retiro:{t:'Retiro lleno en puerto',fields:[['num','Número de contenedor','text',true],['drv','Chofer','text',true],['plt','Camión','text',true],['seal','Sello de la naviera','text',true]],proof:'EIR retiro lleno'},
   bodega:{t:'Descarga en bodega',fields:[['box','Bultos recibidos','number',true],['wms','N.º de recepción en WMS','text',false]],proof:'Foto descarga / novedades'},
   transito:{t:'Retiro de vacío de bodega',fields:[],proof:null},
   devuelto:{t:'Vacío devuelto',fields:[],proof:'EIR devolución vacío'}};
@@ -1204,7 +1205,7 @@ function advForm(bid,cid,to){
   const def={num:c.number||cnum(b.naviera),drv:c.driver||DRIVERS[rnd(DRIVERS.length)],plt:c.plate||plate(),seal:c.seal||String(4400000+rnd(99999)),box:imp?((b.cargo||{}).bultos||''):planned||'',wms:''};
   openModal('<div class="sh-h"><div><span class="flbl">'+esc(b.ref)+' · contenedor '+c.seq+'</span><h3 class="mtitle">'+st.t+'</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>'+
   '<div class="sh-b form">'+(to==='bodega'?cargoHtml(b):'')+
-  (st.fields.length?'<div class="fgrid">'+st.fields.map(f=>'<label class="f"><span class="flbl">'+f[1]+'</span><input class="fin'+(f[0]==='num'?' mono':'')+'" id="fx-'+f[0]+'" type="'+f[2]+'" value="'+esc(def[f[0]])+'"></label>').join('')+'</div>':'')+
+  (st.fields.length?'<div class="fgrid">'+st.fields.map(f=>f[0]==='drv'?flSelects(b,c):f[0]==='plt'?'':'<label class="f"><span class="flbl">'+f[1]+'</span><input class="fin'+(f[0]==='num'?' mono':'')+'" id="fx-'+f[0]+'" type="'+f[2]+'" value="'+esc(def[f[0]])+'"></label>').join('')+'</div>':'')+
   (imp&&to==='bodega'?'<div class="fgrid"><label class="f"><span class="flbl">Novedades</span><select class="fin" id="fx-nov">'+NOVEDADES.map(x=>'<option>'+x+'</option>').join('')+'</select></label><label class="f"><span class="flbl">Nota de novedad</span><input class="fin" id="fx-nota" placeholder="Ej. 2 cajas golpeadas, foto adjunta"></label></div><div class="abox inf"><div>Esperados: '+(((b.cargo||{}).bultos)||'—')+' bultos. El detalle por SKU se registra en el WMS.</div></div>':'')+
   (st.proof?'<label class="f"><span class="flbl">Prueba · '+st.proof+'</span><input class="fin" type="file" id="fx-file" accept="image/*,application/pdf"></label>':'')+
   (to==='retiro'?'<div class="abox inf">El cliente verá chofer y placa como unidad DP World. Al marcar el retiro, el contenedor entra solo a la cola de rampas de bodega'+(imp?' como ENTRADA':'')+'.</div>':'')+
@@ -1229,7 +1230,9 @@ function doAdv(bid,cid,to){
   const g=k=>{const el=document.getElementById('fx-'+k);return el?el.value.trim():'';};
   for(const f of st.fields){if(f[3]&&!g(f[0])){document.getElementById('aErr').textContent='Completa: '+f[1]+'.';return;}}
   if(to==='retiro'&&!liberado(b)){document.getElementById('aErr').textContent='Todavía no está liberado: falta '+ADU.filter(x=>!(b.aduana||{})[x[0]]).map(x=>x[1].toLowerCase()).join(' y ')+'.';return;}
-  if(to==='retiro'){c.number=g('num').toUpperCase();c.driver=g('drv');c.plate=g('plt').toUpperCase();if(imp)c.seal=g('seal');c.ramp='ESPERA_RAMPA';c.rampa=null;}
+  if(to==='retiro'){const ch=flota().choferes.find(x=>x.id===g('drv')),tr=flota().camiones.find(x=>x.id===g('plt')),mc=choferMotivos(ch,puertoDe(b.pickLoc)),mt=camionMotivos(tr,b.size);
+    if(mc.length||mt.length){document.getElementById('aErr').textContent=(mc.length?'El chofer no cumple: '+mc.join(', ')+'. ':'')+(mt.length?'El camión no cumple: '+mt.join(', ')+'.':'');return;}
+    c.number=g('num').toUpperCase();c.driverId=ch.id;c.truckId=tr.id;c.driver=ch.n;c.plate=tr.placa;if(imp)c.seal=g('seal');c.ramp='ESPERA_RAMPA';c.rampa=null;}
   if(to==='bodega'&&imp){c.loaded=parseInt(g('box'),10)||null;c.recv={wms:g('wms'),nov:g('nov'),nota:g('nota')};log('Bodega descargó '+c.number+' en '+c.rampa+' · '+(c.loaded||0)+' bultos'+(c.recv.nov&&c.recv.nov!=='Sin novedad'?' · novedad: '+c.recv.nov:''));c.ramp=null;c.rampa=null;}
   else if(to==='bodega'){c.seal=g('seal');c.loaded=parseInt(g('box'),10)||null;log('Bodega selló '+c.number+' en '+c.rampa+' y lo pasó al buffer');c.ramp=null;c.rampa=null;}
   const fi=document.getElementById('fx-file');
@@ -1442,6 +1445,126 @@ async function usoXlsx(){
     add('Calidad',[['Transportista','Contenedores','% datos completos','Sin número','Sin chofer o placa','Sin EIR','Sin sello']].concat(U.cal.map(o=>[CN[o.id]||o.id,o.n,o.pct,o.num,o.cho,o.eir,o.sel])));
     bajar(new Blob([X.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),name+'.xlsx');toast('Excel descargado: '+name+'.xlsx');
   }catch(e){toast('No se pudo cargar la librería de Excel. Revisa la conexión.',true);}
+}
+/* ===== FLOTA (L5): choferes y camiones por transportista; al asignar, la lista marca al que no cumple y dice por qué ===== */
+const PUERTOS=[['MIT','Manzanillo'],['CCT','CCT'],['PPC','Cristóbal'],['Coco Solo','Coco Solo']];
+const PN=k=>(PUERTOS.find(x=>x[0]===k)||[k,k])[1];
+const puertoDe=loc=>{const x=PUERTOS.find(p=>String(loc||'').indexOf(p[0])>=0);return x?x[0]:null;};
+const MEDIDAS=["20'","40'","20' y 40'"];
+const TIPOS_CAM=['Cabezal con chasis','Cabezal','Chasis extensible'];
+function seedFlota(){
+  const d=DAY,now=Date.now(),ch=[],cm=[];
+  const P=(l,v)=>l.map(k=>({p:k,vence:now+(v||200)*d}));
+  [['c1',[['José Batista','8-745-1203','6612-4410',400,P(['MIT','CCT','PPC','Coco Solo'])],['Ricardo Morán','8-812-3344','6688-0192',300,P(['MIT','CCT','PPC'])],['Luis Castillo','3-711-905','6540-7781',250,P(['MIT','PPC'])],
+     ['Edwin Pinzón','8-790-2231','6701-3345',-12,P(['MIT','CCT'])],['Abdiel Quintero','3-102-4456','6623-9087',500,[{p:'MIT',vence:now-5*d},{p:'CCT',vence:now+90*d}]]],
+    [['AK1043','Cabezal con chasis',"20' y 40'",300,200],['AK2210','Cabezal con chasis',"20' y 40'",120,150],['AK3377','Cabezal con chasis',"20'",200,100],['AK4581','Cabezal con chasis',"40'",-3,80]]],
+   ['c2',[['Marcos Rodríguez','8-801-5521','6655-1102',350,P(['MIT','CCT','PPC','Coco Solo'])],['Iván Sánchez','8-766-9012','6690-4432',20,P(['CCT','PPC'])],['Félix Ortega','3-118-2290','6611-5573',200,P(['MIT','CCT'])]],
+    [['AM5120','Cabezal con chasis',"20' y 40'",200,120],['AM5121','Cabezal con chasis',"40'",180,-10],['AM5122','Cabezal con chasis',"20' y 40'",90,60]]],
+   ['c3',[['Carlos Herrera','8-733-6610','6677-2201',150,P(['MIT','CCT','PPC'])],['Omar Vásquez','3-120-7745','6602-8834',220,P(['MIT','Coco Solo'])]],
+    [['AP7701','Cabezal con chasis',"20' y 40'",150,140],['AP7702','Cabezal con chasis',"40'",60,40]]]
+  ].forEach(([cid,chs,cms])=>{
+    chs.forEach(x=>ch.push({id:uid('ch'),carrierId:cid,n:x[0],ced:x[1],cel:x[2],lic:'Tipo E',licVence:now+x[3]*d,puertos:x[4],activo:true}));
+    cms.forEach(x=>cm.push({id:uid('tr'),carrierId:cid,placa:x[0],tipo:x[1],medida:x[2],seguroVence:now+x[3]*d,revVence:now+x[4]*d,activo:true}));});
+  return {choferes:ch,camiones:cm};
+}
+const flota=()=>state.flota||(state.flota={choferes:[],camiones:[]});
+const choferesDe=cid=>flota().choferes.filter(x=>x.carrierId===cid);
+const camionesDe=cid=>flota().camiones.filter(x=>x.carrierId===cid);
+const cedMask=c=>{const p=String(c||'').split('-');return p.length===3?p[0]+'-•••-'+p[2]:'•••';};
+function choferMotivos(ch,port){
+  const now=Date.now(),m=[];if(!ch)return ['No existe'];
+  if(ch.activo===false)m.push('Inactivo');
+  if(!(ch.licVence>now))m.push('Licencia vencida');
+  if(port){const a=(ch.puertos||[]).find(x=>x.p===port);if(!a)m.push('Sin acceso a '+PN(port));else if(!(a.vence>now))m.push('Carnet vencido · '+PN(port));}
+  else (ch.puertos||[]).filter(a=>!(a.vence>now)).forEach(a=>m.push('Carnet vencido · '+PN(a.p)));
+  return m;
+}
+function camionMotivos(t,size){
+  const now=Date.now(),m=[];if(!t)return ['No existe'];
+  if(t.activo===false)m.push('Inactivo');
+  if(!(t.seguroVence>now))m.push('Seguro vencido');
+  if(!(t.revVence>now))m.push('Revisión vencida');
+  const z=String(size||'').slice(0,2);if(z&&String(t.medida).indexOf(z)<0)m.push("No lleva "+z+"'");
+  return m;
+}
+const pronto=(t,lbl)=>t>Date.now()&&t-Date.now()<=30*DAY?[lbl+' vence '+rel(t)]:[];
+const flEstado=(mot,av)=>mot.length?'<span class="cli-badge off">'+esc(mot.join(' · '))+'</span>':av.length?'<span class="cli-badge wait">'+esc(av.join(' · '))+'</span>':'<span class="cli-badge on">Apto</span>';
+const flCan=cid=>OPS(ui.role)||(ui.role==='transportista'&&ui.carrier===cid);
+function flCarrier(){if(ui.role==='transportista')return ui.carrier;const L=ACT();if(!L.some(c=>c.id===ui.flotaC))ui.flotaC=(L[0]||{}).id;return ui.flotaC;}
+function vFlota(){
+  const cid=flCarrier(),ch=choferesDe(cid),cm=camionesDe(cid),ed=flCan(cid);
+  const okC=ch.filter(x=>!choferMotivos(x).length).length,okT=cm.filter(x=>!camionMotivos(x).length).length;
+  const fch=x=>'<span class="mono">'+fCorto(x)+'</span>';
+  return '<section class="view"><div class="vhead"><div><h1 class="sc-title">'+(ui.role==='transportista'?'Mi flota':'Flota')+'</h1><p class="sc-sub">'+(ui.role==='transportista'?'Tus choferes y camiones. Al marcar un retiro solo se eligen de esta lista; el que no cumple aparece marcado con el motivo.':'Choferes y camiones de cada transportista. Al asignar un retiro, la lista marca al que no cumple y dice por qué.')+'</p></div>'+
+    (ed?'<div class="acts"><button class="btn-p btn-navy inl" data-act="flCam" data-c="'+cid+'">Agregar camión</button><button class="btn-p btn-green inl" data-act="flCho" data-c="'+cid+'">Agregar chofer</button></div>':'')+'</div>'+
+    (ui.role==='transportista'?'':'<div class="htabs" role="group" aria-label="Transportista">'+ACT().map(c=>'<button class="htab'+(c.id===cid?' active':'')+'" data-act="flotaC" data-v="'+c.id+'" aria-pressed="'+(c.id===cid)+'">'+esc(c.name)+'</button>').join('')+'</div>')+
+    '<div class="stats"><div class="sbox"><div class="sn '+(okC<ch.length?'sa':'ok')+'">'+okC+' de '+ch.length+'</div><div class="sl2">Choferes aptos</div></div><div class="sbox"><div class="sn '+(okT<cm.length?'sa':'ok')+'">'+okT+' de '+cm.length+'</div><div class="sl2">Camiones aptos</div></div></div>'+
+    '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Choferes</h2><span class="psect-cnt">'+ch.length+'</span></div>'+(ch.length?'<div class="tw"><table class="t"><thead><tr><th>Nombre</th><th>Cédula</th><th>Celular</th><th>Licencia</th><th>Acceso a puertos</th><th>Estado</th><th></th></tr></thead><tbody>'+
+      ch.map(x=>'<tr><td><b>'+esc(x.n)+'</b></td><td class="mono">'+esc(cedMask(x.ced))+'</td><td class="mono">'+esc(x.cel||'')+'</td><td>'+esc(x.lic||'')+' · '+fch(x.licVence)+'</td><td>'+((x.puertos||[]).map(a=>'<span class="tag'+(a.vence>Date.now()?'':' off')+'">'+esc(PN(a.p))+' · '+fCorto(a.vence)+'</span>').join(' ')||'<span class="muted">Sin accesos</span>')+'</td><td>'+flEstado(choferMotivos(x),pronto(x.licVence,'Licencia'))+'</td><td class="r">'+(ed?'<button class="btn-p btn-navy inl" data-act="flCho" data-c="'+cid+'" data-id="'+x.id+'">Editar</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Sin choferes registrados. Agrega el primero para poder marcar retiros.</div>')+'</div>'+
+    '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Camiones</h2><span class="psect-cnt">'+cm.length+'</span></div>'+(cm.length?'<div class="tw"><table class="t"><thead><tr><th>Placa</th><th>Tipo</th><th>Medida</th><th>Seguro</th><th>Revisión</th><th>Estado</th><th></th></tr></thead><tbody>'+
+      cm.map(x=>'<tr><td class="mono"><b>'+esc(x.placa)+'</b></td><td>'+esc(x.tipo)+'</td><td>'+esc(x.medida)+'</td><td>'+fch(x.seguroVence)+'</td><td>'+fch(x.revVence)+'</td><td>'+flEstado(camionMotivos(x),pronto(x.seguroVence,'Seguro').concat(pronto(x.revVence,'Revisión')))+'</td><td class="r">'+(ed?'<button class="btn-p btn-navy inl" data-act="flCam" data-c="'+cid+'" data-id="'+x.id+'">Editar</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Sin camiones registrados.</div>')+'</div></section>';
+}
+const dIn=t=>t?new Date(t-new Date(t).getTimezoneOffset()*MIN).toISOString().slice(0,10):'';
+const dOut=v=>v?new Date(v+'T23:59:00-05:00').getTime():null;
+function flChoForm(cid,id){
+  const x=id?flota().choferes.find(y=>y.id===id):{n:'',ced:'',cel:'',lic:'Tipo E',licVence:null,puertos:[],activo:true};
+  openModal('<div class="sh-h"><div><span class="flbl">'+esc(CN[cid])+'</span><h3 class="mtitle">'+(id?'Editar chofer':'Agregar chofer')+'</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>'+
+   '<div class="sh-b form"><div class="fgrid">'+
+    '<label class="f"><span class="flbl">Nombre completo</span><input class="fin" id="fc-n" value="'+esc(x.n)+'"></label>'+
+    '<label class="f"><span class="flbl">Cédula</span><input class="fin mono" id="fc-ced" value="'+esc(x.ced)+'" placeholder="8-745-1203"></label>'+
+    '<label class="f"><span class="flbl">Celular</span><input class="fin mono" id="fc-cel" value="'+esc(x.cel)+'" placeholder="6612-4410"></label>'+
+    '<label class="f"><span class="flbl">Licencia</span><input class="fin" id="fc-lic" value="'+esc(x.lic)+'"></label>'+
+    '<label class="f"><span class="flbl">Licencia vence</span><input class="fin" type="date" id="fc-lv" value="'+dIn(x.licVence)+'"></label>'+
+    '<label class="f"><span class="flbl">Estado</span><select class="fin" id="fc-act"><option value="1"'+(x.activo!==false?' selected':'')+'>Activo</option><option value="0"'+(x.activo===false?' selected':'')+'>Inactivo</option></select></label></div>'+
+    '<fieldset><legend>Acceso a puertos · deja la fecha vacía si no tiene acceso</legend><div class="fgrid">'+PUERTOS.map(p=>{const a=(x.puertos||[]).find(y=>y.p===p[0]);return '<label class="f"><span class="flbl">'+esc(p[1])+' · carnet vence</span><input class="fin" type="date" data-pt="'+esc(p[0])+'" value="'+(a?dIn(a.vence):'')+'"></label>';}).join('')+'</div></fieldset>'+
+    '<p class="muted" style="margin:0;font-size:13px">La cédula es con la que el chofer entra a su módulo. En la lista se muestra oculta.</p><div class="err" id="fc-err"></div></div>'+
+   '<div class="sh-f"><button class="btn-p btn-navy inl" data-act="close">Cancelar</button><button class="btn-p btn-green inl" data-act="flChoSave" data-c="'+cid+'" data-id="'+(id||'')+'">Guardar</button></div>',true);
+}
+function flChoSave(cid,id){
+  const v=k=>document.getElementById(k).value.trim(),err=document.getElementById('fc-err'),ced=v('fc-ced').toUpperCase();
+  if(!v('fc-n'))return err.textContent='Escribe el nombre.';
+  if(!/^(\d{1,2}|E|N|PE|EE|PI)-\d{1,4}-\d{1,6}$/.test(ced))return err.textContent='La cédula debe tener el formato 8-745-1203.';
+  if(flota().choferes.some(y=>y.ced===ced&&y.id!==id))return err.textContent='Ya hay un chofer con esa cédula.';
+  if(!v('fc-lv'))return err.textContent='Indica cuándo vence la licencia.';
+  const puertos=[...document.querySelectorAll('[data-pt]')].filter(i=>i.value).map(i=>({p:i.dataset.pt,vence:dOut(i.value)}));
+  const d={n:v('fc-n'),ced:ced,cel:v('fc-cel'),lic:v('fc-lic'),licVence:dOut(v('fc-lv')),puertos:puertos,activo:v('fc-act')==='1'};
+  if(id)Object.assign(flota().choferes.find(y=>y.id===id),d);else flota().choferes.push(Object.assign({id:uid('ch'),carrierId:cid},d));
+  log((ui.role==='transportista'?CN[cid]:quien())+(id?' editó al chofer ':' agregó al chofer ')+d.n+' · '+CN[cid]);
+  closeModal();commit();toast('Chofer guardado.');
+}
+function flCamForm(cid,id){
+  const x=id?flota().camiones.find(y=>y.id===id):{placa:'',tipo:TIPOS_CAM[0],medida:MEDIDAS[2],seguroVence:null,revVence:null,activo:true};
+  const sel=(idn,L,v)=>'<select class="fin" id="'+idn+'">'+L.map(o=>'<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';
+  openModal('<div class="sh-h"><div><span class="flbl">'+esc(CN[cid])+'</span><h3 class="mtitle">'+(id?'Editar camión':'Agregar camión')+'</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>'+
+   '<div class="sh-b form"><div class="fgrid">'+
+    '<label class="f"><span class="flbl">Placa</span><input class="fin mono" id="ft-pl" value="'+esc(x.placa)+'" placeholder="AK1043"></label>'+
+    '<label class="f"><span class="flbl">Tipo</span>'+sel('ft-tipo',TIPOS_CAM,x.tipo)+'</label>'+
+    '<label class="f"><span class="flbl">Medida que lleva</span>'+sel('ft-med',MEDIDAS,x.medida)+'</label>'+
+    '<label class="f"><span class="flbl">Seguro vence</span><input class="fin" type="date" id="ft-seg" value="'+dIn(x.seguroVence)+'"></label>'+
+    '<label class="f"><span class="flbl">Revisión vehicular vence</span><input class="fin" type="date" id="ft-rev" value="'+dIn(x.revVence)+'"></label>'+
+    '<label class="f"><span class="flbl">Estado</span><select class="fin" id="ft-act"><option value="1"'+(x.activo!==false?' selected':'')+'>Activo</option><option value="0"'+(x.activo===false?' selected':'')+'>Inactivo</option></select></label></div><div class="err" id="ft-err"></div></div>'+
+   '<div class="sh-f"><button class="btn-p btn-navy inl" data-act="close">Cancelar</button><button class="btn-p btn-green inl" data-act="flCamSave" data-c="'+cid+'" data-id="'+(id||'')+'">Guardar</button></div>',true);
+}
+function flCamSave(cid,id){
+  const v=k=>document.getElementById(k).value.trim(),err=document.getElementById('ft-err'),pl=v('ft-pl').toUpperCase().replace(/\s+/g,'');
+  if(!/^[A-Z0-9-]{4,8}$/.test(pl))return err.textContent='Escribe la placa (4 a 8 letras o números).';
+  if(flota().camiones.some(y=>y.placa===pl&&y.id!==id))return err.textContent='Esa placa ya está registrada.';
+  if(!v('ft-seg')||!v('ft-rev'))return err.textContent='Indica el vencimiento del seguro y de la revisión.';
+  const d={placa:pl,tipo:v('ft-tipo'),medida:v('ft-med'),seguroVence:dOut(v('ft-seg')),revVence:dOut(v('ft-rev')),activo:v('ft-act')==='1'};
+  if(id)Object.assign(flota().camiones.find(y=>y.id===id),d);else flota().camiones.push(Object.assign({id:uid('tr'),carrierId:cid},d));
+  log((ui.role==='transportista'?CN[cid]:quien())+(id?' editó el camión ':' agregó el camión ')+pl+' · '+CN[cid]);
+  closeModal();commit();toast('Camión guardado.');
+}
+/* selects de chofer y camión al marcar el retiro: solo de la flota; el que no cumple sale deshabilitado con el motivo */
+function flSelects(b,c){
+  const port=puertoDe(b.pickLoc),cid=c.carrierId;
+  const ch=choferesDe(cid).map(x=>[x,choferMotivos(x,port)]).sort((a,z)=>a[1].length-z[1].length);
+  const cm=camionesDe(cid).map(x=>[x,camionMotivos(x,b.size)]).sort((a,z)=>a[1].length-z[1].length);
+  const opt=(L,cur,lbl)=>{const def=cur&&L.some(y=>y[0].id===cur&&!y[1].length)?cur:((L.find(y=>!y[1].length)||[{}])[0].id||'');
+    return '<option value="">Elige '+lbl+'</option>'+L.map(([x,m])=>'<option value="'+x.id+'"'+(m.length?' disabled':'')+(x.id===def?' selected':'')+'>'+esc(x.n||x.placa)+(x.placa?' · '+esc(x.medida):'')+(m.length?' — '+esc(m.join(', ')):'')+'</option>').join('');};
+  return '<label class="f"><span class="flbl">Chofer'+(port?' · acceso a '+esc(PN(port)):'')+'</span><select class="fin" id="fx-drv">'+opt(ch,c.driverId,'chofer')+'</select></label>'+
+    '<label class="f"><span class="flbl">Camión · placa</span><select class="fin mono" id="fx-plt">'+opt(cm,c.truckId,'camión')+'</select></label>'+
+    (!ch.length||!cm.length?'<p class="muted" style="grid-column:1/-1;margin:0;font-size:13px">'+esc(CN[cid]||'El transportista')+' no tiene '+(!ch.length?'choferes':'camiones')+' registrados. Agrégalos en Flota.</p>':'');
 }
 function vConfig(){
   const adm=ui.role==='admin',tab=KINDS[ui.cfgTab]?ui.cfgTab:'clientes';
@@ -2129,7 +2252,7 @@ function render(){
   renderRoles();
   const v=document.getElementById('view');
   const sy=window.scrollY;
-  v.innerHTML=ui.sec==='bit'?vBit():ui.sec==='cotiz'?vCotiz():ui.sec==='emb'?vEmb():ui.sec==='config'?vConfig():ui.sec==='cal'?vCal():ui.sec==='reportes'?vReportes():ui.sec==='rampas'?vRampas():ui.role==='cliente'?vCliente():ui.role==='bodega'?vBodega():ui.role==='transportista'?vTrans():vAdmin();
+  v.innerHTML=ui.sec==='bit'?vBit():ui.sec==='cotiz'?vCotiz():ui.sec==='emb'?vEmb():ui.sec==='config'?vConfig():ui.sec==='cal'?vCal():ui.sec==='reportes'?vReportes():ui.sec==='rampas'?vRampas():ui.sec==='flota'?vFlota():ui.role==='cliente'?vCliente():ui.role==='bodega'?vBodega():ui.role==='transportista'?vTrans():vAdmin();
   accordion(v);
   kbFit();
   window.scrollTo(0,sy);
@@ -2182,6 +2305,11 @@ document.addEventListener('click',e=>{
    case 'sTog':{const s=state.ships.find(x=>x.id===t.dataset.id),v=t.dataset.v==='si';if(s[t.dataset.k]===v)break;s[t.dataset.k]=v;const fin=s.hitos[s.hitos.length-1];if(!fin.real)fin.l=ffFinal(s)[0];
      log((ui.role==='cliente'?CL(s.clientId).short:'Operaciones FF')+': '+s.docRef+' · '+(t.dataset.k==='transporte'?'transporte interno':'bodega DP World')+' '+(v?'sí':'no'));
      notify(ui.role==='cliente'?['opsff']:[s.clientId],'Cambio en el último tramo',s.docRef+' · '+(t.dataset.k==='transporte'?'Transporte interno con DP World':'Va a bodega DP World')+': '+(v?'sí':'no'));commit();toast('Guardado. '+(t.dataset.k==='transporte'?(v?'DP World coordina el último tramo.':'El cliente usa su propio transporte.'):(v?'La carga va a bodega CLP.':'La carga no entra a bodega.')));break;}
+   case 'flotaC':ui.flotaC=t.dataset.v;save();render();break;
+   case 'flCho':flChoForm(t.dataset.c,t.dataset.id);break;
+   case 'flChoSave':flChoSave(t.dataset.c,t.dataset.id);break;
+   case 'flCam':flCamForm(t.dataset.c,t.dataset.id);break;
+   case 'flCamSave':flCamSave(t.dataset.c,t.dataset.id);break;
    case 'docOk':docOk(t.dataset.id,t.dataset.k);break;
    case 'adu':{const b=B(t.dataset.id),k=t.dataset.k;b.aduana=b.aduana||{};b.aduana[k]={at:Date.now(),by:ui.role};
      log((OPS(ui.role)?quien():CL(cli(b)).short)+' marcó lista: '+ADU.find(x=>x[0]===k)[1].toLowerCase()+' · '+b.ref);
