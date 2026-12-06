@@ -25,6 +25,7 @@ Si `require('playwright')` no se encuentra, usar `NODE_PATH=/opt/node22/lib/node
 | 11 WhatsApp y Uso de la app | Contactos por área; espacio, adopción, calidad y filtro de días |
 | 12 a 20 | Módulos, coordinación, carga, documentos, flota, tramos, chofer, bodega y tablero en vivo (L2 a L9) |
 | 21 Avisos, WhatsApp y tutorial | Cada evento llega al perfil correcto y a nadie más (chofer dueño del tramo, bodega, transportista, coordinación, admin en la alerta); centro de avisos; soluciones rápidas de WhatsApp por perfil; tutorial de cada perfil |
+| 22 Indicadores y reportería | Pestañas con un indicador por concepto y su definición; Hoy, 7 y 30 días, mes y rango; valores de un escenario conocido; totales que cuadran con el detalle; reporte del contrato; Excel por bloque |
 
 Cómo están hechas: el script de la app vive dentro de una IIFE, así que las pruebas actúan como un usuario (botones con `data-act`, campos del formulario) y leen o preparan datos en `localStorage` (`lib.js`: `act`, `st`, `mod`). Cada tarea nueva del plan agrega su grupo aquí y todo debe quedar en verde antes de fusionar.
 

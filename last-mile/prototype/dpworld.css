@@ -583,12 +583,32 @@ main.lm-main{padding-block:18px 56px}
 .lm .rp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:11px;color:var(--t3)}
 .lm .rp-sub{font-size:12px;color:var(--t3);line-height:1.4}
 .lm .rp-sub b{color:var(--t2);font-weight:600}
+/* L11 · Indicadores: pestañas, definición de cada indicador, rango y catálogo de reportes */
+.lm .ix-tabs{flex-wrap:wrap;margin-bottom:8px}
+.lm .rp-per{flex-wrap:wrap}
+.lm .rp-f{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--t2)}
+.lm .rp-f .fin{width:auto;padding:6px 8px;font-size:13px}
+.lm .rp-def{margin:6px 0 0;font-size:12px;line-height:1.4;color:var(--t3)}
+.lm td .rp-def{margin-top:2px}
+.lm .rp-mes{flex-wrap:wrap;margin-bottom:8px}
+.lm .rp-mes .htab{text-transform:capitalize}
+.lm .rp-tot td{border-top:2px solid var(--b2)}
+.lm .t.rp-contrato{min-width:0}
+.lm .rp-contrato td{white-space:normal}
+@media (max-width:600px){.lm .rp-contrato td .rp-def{display:none}.lm .rp-contrato th:nth-child(2),.lm .rp-contrato td:nth-child(2){display:none}}
+.lm .rp-cat{display:grid;gap:8px}
+.lm .rp-ci{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 14px;border:1px solid var(--b1);border-radius:var(--r);background:var(--card)}
+.lm .rp-ci b{display:block;font:700 15px 'Barlow Condensed',sans-serif;letter-spacing:.4px;text-transform:uppercase}
+.lm .rp-ci span{display:block;font-size:13px;color:var(--t2)}
 .lm .rp-na{border-style:dashed;background:transparent}
 .lm .rp-note{font-size:12px;margin-top:2px}
 .lm .rk{display:inline-flex;align-items:baseline;gap:5px;font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--t)}
 .lm .rk i{font-style:normal;font-size:12px}
 .lm .rk small{font-family:'Barlow',sans-serif;font-size:10px;font-weight:500;color:var(--t3)}
 .lm .rk.on i{color:var(--green)}.lm .rk.wait i{color:var(--amber)}.lm .rk.off i{color:#ff6680}.lm .rk.mute{color:var(--t3)}
+.lm .rk i{width:9px;height:9px;border-radius:50%;background:var(--t4);align-self:center;flex:none}
+.lm .rk.on i{background:var(--green)}.lm .rk.wait i{background:var(--amber)}.lm .rk.off i{background:var(--red)}
+.lm .rk.on{color:var(--green)}.lm .rk.wait{color:var(--amber)}.lm .rk.off{color:var(--red)}
 .lm .rp-chart{width:100%;height:auto;display:block;margin-top:6px}
 .lm .rp-chart .bar{fill:#8a88e0}
 .lm .rp-chart .hit{fill:transparent;cursor:default;outline:none}
