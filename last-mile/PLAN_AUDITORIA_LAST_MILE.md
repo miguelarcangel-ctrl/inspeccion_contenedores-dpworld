@@ -1,6 +1,6 @@
 # Plan de auditoría de eficiencia y optimización: DP Bridge, módulo Last Mile y coordinación de transporte
 
-6-dic-2026 · Aprobado · L0 a L8 hechas
+6-dic-2026 · Aprobado · L0 a L9 hechas
 
 > Este plan junta todo lo hecho hasta hoy en DP Bridge con lo conversado hoy: coordinación de transporte tercerizada, chofer, bodega, documentos y uso de la app. Sigue el formato del *Plan Mejoras Auditoría* de Control de Horas, incluida la optimización de la reportería. Las secciones de diagnóstico dan contexto. Lo que se ejecuta está en **Instrucciones para Claude Code**, al final.
 
@@ -216,7 +216,7 @@ Repositorio: `miguelarcangel-ctrl/inspeccion_contenedores-dpworld`, carpeta `las
 | L6 · Tramos y estados · **hecha** | Modelo `c.tramos=[{chofer,camion,desde,hasta,marcas[]}]` más `c.bod={estado,desde,motivo}`. Estados de exportación e importación como en "Alcance". Migración de los datos actuales. Las ventanas y plazos se miden por tramo | ±0 (ids) | Reportes y plazos dan lo mismo que antes en los datos migrados |
 | L7 · Módulo chofer · **hecha** | Entrada por cédula. "Mis viajes" con semáforo. Viaje con la lista de estados, botón del que sigue y "Tengo un inconveniente". Foto del EIR después de cada marca en puerto. Cola sin señal. Fondo pintado por el semáforo | +0.1 KB por marca | Recorrido completo de exportación e importación desde el celular (390 px) sin escribir nada |
 | L8 · Módulo bodega · **hecha** | Entrada bodega → nombre → cédula. "Hoy en bodega" (en bodega, por llegar, completados). Estados de bodega con tiempo en el estado. Carga o descarga completa con sello opcional. Inconvenientes | +0.1 KB por contenedor | "Entregado en bodega" lo hace aparecer; "Retirado de bodega" lo saca; "Carga completa" avisa al coordinador |
-| L9 · Tablero en vivo del coordinador | Seis columnas por lugar (por retirar, en ruta a bodega, en bodega, listo · asignar chofer, en ruta a puerto, entregado o devuelto), con quién, estado, desde cuándo y semáforo. Cajas que filtran. Asignación del chofer de un toque desde "Listo" | 0 | Cada marca de chofer o bodega mueve la tarjeta sin recargar |
+| L9 · Tablero en vivo del coordinador · **hecha** | Seis columnas por lugar (por retirar, en ruta a bodega, en bodega, listo · asignar chofer, en ruta a puerto, entregado o devuelto), con quién, estado, desde cuándo y semáforo. Cajas que filtran. Asignación del chofer de un toque desde "Listo" | 0 | Cada marca de chofer o bodega mueve la tarjeta sin recargar |
 | L10 · Avisos, WhatsApp y tutorial | Catálogo de avisos para coordinación, chofer y bodega: aviso y riesgo al coordinador y al dueño del tramo; alerta también al admin. Contacto "Coordinación de transporte" con el número de la empresa. Tutorial por perfil | 0 | Cada evento llega al perfil correcto y a nadie más; tutorial en cada perfil |
 | L11 · Indicadores y reportería | Pantalla "Indicadores" con pestañas y definiciones únicas (tabla de arriba), filtro Hoy / 7 / 30 días / mes / rango, catálogo de reportes, reporte mensual del contrato de coordinación, Excel por bloque. Retirar "Confirmados ≤ 1 h" | 0 (se calcula) | Los totales cuadran con el detalle de contenedores; cada indicador tiene una línea que lo explica |
 | L12 · Menú por perfil y pulido de celular | Menú propuesto, grupo Ayuda, textos de una línea, capturas a 390 px sin cortes | 0 | Coordinación ≤ 8 filas, transportista ≤ 4 |

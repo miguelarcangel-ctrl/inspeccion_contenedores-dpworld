@@ -12,7 +12,7 @@ module.exports={nombre:'Documentos por booking',async run({browser,ok,L}){
   ok(/Docs 1\/4/.test(await L.texto(p)),'el cliente ve «Docs 1/4» en la tarjeta');
   ok(await L.hay(p,'.kb-box.docs'),'el cliente tiene la caja «Sin documentos»');
   // coordinación: caja, filtro y registro con adjunto
-  await L.salir(p);await L.login(p,'coordina');
+  await L.salir(p);await L.login(p,'coordina');await L.sec(p,'main');
   ok(await L.hay(p,'.kb-box.docs'),'coordinación tiene la caja «Sin documentos»');
   await L.act(p,'semF',{v:'docs'});ok(/MAEU DOCS0001/.test(await L.texto(p)),'el filtro deja los bookings sin documentos');
   await L.act(p,'semF',{v:'docs'});

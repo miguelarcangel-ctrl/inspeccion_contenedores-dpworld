@@ -220,7 +220,7 @@ function migrate(){
   if(ui.auth&&ui.role==='cliente'&&!ui.client)ui.client=(USERS[ui.user]||{}).client||'k1';
 }
 function syncRef(){CARRIERS=state.carriers;CN=Object.fromEntries(CARRIERS.map(c=>[c.id,c.name]));USERS=Object.fromEntries(state.users.map(x=>[x.u,x]));}
-const SECTIONS={chofer:[['main','Mis viajes']],bodegaop:[['main','Hoy en bodega']],cliente:[['main','Bookings Last Mile'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['config','Configuración']],ventas:[['cotiz','Cotizaciones'],['emb','Embarques'],['config','Configuración']],opsff:[['emb','Embarques'],['cotiz','Cotizaciones'],['bit','Bitácora'],['config','Configuración']],transportista:[['main','Bookings Last Mile'],['cal','Calendario'],['flota','Mi flota'],['config','Configuración']],coord:[['main','Panel'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']],bodega:[['main','Bookings Last Mile'],['cal','Calendario'],['rampas','Rampas'],['emb','Llegadas internacionales'],['bit','Bitácora'],['config','Configuración']],admin:[['main','Panel'],['cotiz','Cotizaciones'],['emb','Embarques'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']]};
+const SECTIONS={chofer:[['main','Mis viajes']],bodegaop:[['main','Hoy en bodega']],cliente:[['main','Bookings Last Mile'],['cotiz','Cotizaciones'],['emb','Embarques'],['cal','Calendario'],['config','Configuración']],ventas:[['cotiz','Cotizaciones'],['emb','Embarques'],['config','Configuración']],opsff:[['emb','Embarques'],['cotiz','Cotizaciones'],['bit','Bitácora'],['config','Configuración']],transportista:[['main','Bookings Last Mile'],['cal','Calendario'],['flota','Mi flota'],['config','Configuración']],coord:[['vivo','En vivo'],['main','Panel'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']],bodega:[['main','Bookings Last Mile'],['cal','Calendario'],['rampas','Rampas'],['emb','Llegadas internacionales'],['bit','Bitácora'],['config','Configuración']],admin:[['main','Panel'],['vivo','En vivo'],['cotiz','Cotizaciones'],['emb','Embarques'],['flota','Flota'],['cal','Calendario'],['rampas','Rampas'],['reportes','Reportes'],['bit','Bitácora'],['config','Configuración']]};
 
 /* Módulos activos: Last Mile siempre; Freight Forwarding (cotizaciones y embarques) se puede apagar en Configuración */
 const FF_SECS=['cotiz','emb'],FF_ROLES=['ventas','opsff'],FF_NT=['c_cot','c_eta','c_emb','c_tramo','f_sol','f_resp','f_dec','f_acc'];
@@ -1877,6 +1877,31 @@ function bpAdd(){
   if(bodPers().some(x=>x.ced===ced))return err.textContent='Ya hay alguien con esa cédula.';
   bodPers().push({id:uid('bp'),n:n,ced:ced,activo:true});log(quien()+' agregó a '+n+' al personal de bodega');commit();toast(n+' agregado.');
 }
+/* ===== TABLERO EN VIVO (L9): un contenedor por tarjeta, en la columna del lugar donde está ===== */
+const VIVO_COLS=[['porRet','Por retirar en puerto'],['rutaBod','En ruta a bodega'],['bodega','En bodega'],['listo','Listo · asignar chofer'],['rutaPto','En ruta a puerto'],['fin','Entregado o devuelto · 24 h']];
+function vivoItem(b,c){
+  const lg=lugar(b,c),t1=T1(c)||{},t2=T2(c)||{},bd=c.bod||{},sem=semBk(b,[c]),imp=isImpo(b),ago2=x=>x?'desde '+hm(x)+' · '+durTxt(Date.now()-x):'';
+  let quien2='',est='',desde='',btn='';
+  if(lg==='porRet'){quien2=t1.driver?esc(t1.driver)+' · '+esc(t1.plate||''):'<span class="muted">Sin chofer</span>';est=c.cita?'Cita '+fCorto(c.cita.at)+' '+hm(c.cita.at):'Retiro hasta '+fCorto(b.pickTo)+' '+hm(b.pickTo);
+    if(!t1.driverId)btn='<button class="btn-p btn-green inl" data-act="asig2" data-b="'+b.id+'" data-c="'+c.id+'" data-n="1">Asignar chofer</button>';}
+  else if(lg==='rutaBod'){quien2=esc(t1.driver||'')+' · '+esc(t1.plate||'');est=TRAMO_L[tk(b)][0][0];desde=ago2(t1.ret);}
+  else if(lg==='bodega'){quien2='Bodega';est=bodLbl(b,bd.estado||'llego')+(bd.motivo?' · '+bd.motivo:'');desde=ago2(bd.desde);}
+  else if(lg==='listo'||lg==='asig2'){quien2=T2(c)?esc(t2.driver)+' · '+esc(t2.plate||'')+' <span class="muted">· '+esc(shortCN(t2.carrierId))+'</span>':'<span class="muted">Sin chofer del '+(imp?'vacío':'lleno')+'</span>';est=T2(c)?'Chofer asignado · por retirar':BOD_FIN[tk(b)]+(c.seal?' · sello '+c.seal:imp?'':' · sin sello');desde=ago2(T2(c)?t2.asg:bd.desde);
+    btn='<button class="btn-p btn-'+(T2(c)?'navy':'green')+' inl" data-act="asig2" data-b="'+b.id+'" data-c="'+c.id+'">'+(T2(c)?'Cambiar chofer':'Asignar chofer')+'</button>';}
+  else if(lg==='rutaPto'){quien2=esc(t2.driver||'')+' · '+esc(t2.plate||'');est=TRAMO_L[tk(b)][1][0];desde=ago2(t2.ret);}
+  else{quien2=esc(t2.driver||t1.driver||'');est=TRAMO_L[tk(b)][1][1];desde=t2.ent?hm(t2.ent)+' · '+fCorto(t2.ent):'';}
+  const col=lg==='asig2'?'listo':lg;
+  return {col:col,sem:sem,c:c,html:kbCard({act:'detail',id:b.id,sem:sem,ref:c.number||(b.ref+' #'+c.seq),tags:tipoTag(b),
+    lines:['<span class="muted">'+esc(b.ref)+'</span><span class="muted">'+esc(CL(cli(b)).short)+'</span>','<span>'+quien2+'</span>','<b>'+esc(est)+'</b>',desde?'<span class="muted">'+esc(desde)+'</span>':''],btn:btn})};
+}
+function vVivo(){
+  const items=[],now=Date.now();
+  state.bookings.forEach(b=>b.containers.forEach(c=>{if(IDX[c.status]<IDX.asignado)return;const it=vivoItem(b,c);
+    if(it.col==='fin'){const t=(T2(c)||{}).ent||(c.t||{})[c.status]||0;if(now-t>DAY)return;}items.push(it);}));
+  const rk={bad:0,warn:1,ok:2};items.sort((a,z)=>rk[a.sem[0]]-rk[z.sem[0]]);
+  const n=VIVO_COLS.map(x=>items.filter(i=>i.col===x[0]).length);
+  return '<section class="view kb-view"><div class="vhead"><div><h1 class="sc-title">En vivo</h1><p class="sc-sub">Cada contenedor en el lugar donde está. Las marcas del chofer y de bodega lo mueven solas. '+(n[3]?n[3]+' listo'+(n[3]>1?'s':'')+' para asignar chofer.':'Nada esperando chofer.')+'</p></div><div class="acts"><span class="vivo-at">Actualizado '+hm(now)+'</span></div></div>'+kbBoard(VIVO_COLS,items)+'</section>';
+}
 function vConfig(){
   const adm=ui.role==='admin',tab=KINDS[ui.cfgTab]?ui.cfgTab:'clientes';
   let h='<section class="view"><div class="vhead"><div><h1 class="sc-title">Configuración</h1><p class="sc-sub">'+(adm?'Apariencia de la app y administración de clientes, transportistas y usuarios.':'Apariencia de la app.')+'</p></div></div>'+
@@ -2566,7 +2591,7 @@ function render(){
   renderRoles();
   const v=document.getElementById('view');
   const sy=window.scrollY;
-  v.innerHTML=ui.sec==='bit'?vBit():ui.sec==='cotiz'?vCotiz():ui.sec==='emb'?vEmb():ui.sec==='config'?vConfig():ui.sec==='cal'?vCal():ui.sec==='reportes'?vReportes():ui.sec==='rampas'?vRampas():ui.sec==='flota'?vFlota():ui.role==='bodegaop'?vBodOp():ui.role==='chofer'?vChofer():ui.role==='cliente'?vCliente():ui.role==='bodega'?vBodega():ui.role==='transportista'?vTrans():vAdmin();
+  v.innerHTML=ui.sec==='bit'?vBit():ui.sec==='cotiz'?vCotiz():ui.sec==='emb'?vEmb():ui.sec==='config'?vConfig():ui.sec==='cal'?vCal():ui.sec==='reportes'?vReportes():ui.sec==='rampas'?vRampas():ui.sec==='flota'?vFlota():ui.sec==='vivo'?vVivo():ui.role==='bodegaop'?vBodOp():ui.role==='chofer'?vChofer():ui.role==='cliente'?vCliente():ui.role==='bodega'?vBodega():ui.role==='transportista'?vTrans():vAdmin();
   accordion(v);
   kbFit();
   window.scrollTo(0,sy);
@@ -2771,6 +2796,9 @@ document.addEventListener('toggle',e=>{const x=e.target;if(x.matches&&x.matches(
 document.addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details.bkr')){if(d.open)ui.open[d.dataset.key]=1;else delete ui.open[d.dataset.key];save();}},true);
 document.getElementById('lgCh').addEventListener('submit',e=>{e.preventDefault();chLogin();});
 document.getElementById('lgBod').addEventListener('submit',e=>{e.preventDefault();bodLogin();});
+// en vivo: otra pestaña o dispositivo guardó una marca → se toma el estado nuevo sin tocar la sesión de esta
+window.addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const r=JSON.parse(e.newValue);if(r&&r.state&&r.state.bookings){state=r.state;migrate();syncRef();if(ui.auth)render();}}catch(x){}});
+setInterval(()=>{if(ui.auth&&ui.sec==='vivo'&&document.getElementById('ov').hidden)render();},60000);
 window.addEventListener('online',()=>{if((state.chCola||[]).length){const n=state.chCola.length;state.chCola=[];save();if(ui.auth)render();toast(n+' marca'+(n>1?'s':'')+' enviada'+(n>1?'s':'')+' con la hora real.');}});
 document.getElementById('lgForm').addEventListener('submit',e=>{
   e.preventDefault();
@@ -2779,7 +2807,7 @@ document.getElementById('lgForm').addEventListener('submit',e=>{
   const msg=!usr||usr.pass!==pw?'Usuario o contraseña incorrectos':usr.active===false?'Este usuario está dado de baja. Contacta a DP World.':!emp||emp.active===false?'Tu empresa está dada de baja. Contacta a DP World.':!ffOn()&&FF_ROLES.indexOf(usr.role)>=0?'Cotizaciones y embarques están apagados en esta app. Pide a DP World que los encienda.':'';
   if(msg){err.textContent=msg;err.classList.add('show');return;}
   err.classList.remove('show');
-  Object.assign(ui,{auth:true,user:u,role:usr.role,carrier:usr.carrier||ui.carrier,client:usr.client||null,sec:'main'});usoIngreso(u);
+  Object.assign(ui,{auth:true,user:u,role:usr.role,carrier:usr.carrier||ui.carrier,client:usr.client||null,sec:(secsDe(usr.role)[0]||['main'])[0]});usoIngreso(u);
   document.getElementById('lg-pass').value='';save();render();window.scrollTo(0,0);usoAviso();
 });
 document.addEventListener('keydown',e=>{
