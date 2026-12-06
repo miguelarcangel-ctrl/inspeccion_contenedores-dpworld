@@ -1,7 +1,7 @@
 /* Coordinación de transporte (L2): perfil propio con autonomía. Sin «Por aprobar»: la confirmación del transportista asigna directo;
    coordinación asigna, reasigna, reabre y recibe los avisos. DP World solo monitorea. */
 module.exports={nombre:'Coordinación con autonomía',async run({browser,ok,L}){
-  const p=await L.abrir(browser);await L.login(p,'coordina');
+  const p=await L.abrir(browser);await L.login(p,'coordina');await L.sec(p,'main');
   ok(/Coordinación de transporte/.test(await L.texto(p))&&await L.hay(p,'.kb-sum'),'entra al tablero de coordinación');
   let s=await L.st(p);ok(!s.confs.some(f=>f.status==='pendiente'),'no quedan confirmaciones pendientes de aprobación');
   await L.act(p,'vista',{v:'lista'});
@@ -20,7 +20,7 @@ module.exports={nombre:'Coordinación con autonomía',async run({browser,ok,L}){
   ok(bb.containers.every(c=>c.status==='asignado'&&c.carrierId==='c1'),'contenedores asignados directo al transportista');
   ok(!/Esperando aprobación/.test(await L.texto(p)),'el transportista no ve «Esperando aprobación»');
   // coordinación reasigna un contenedor y queda en la bitácora con su nombre
-  await L.salir(p);await L.login(p,'coordina');
+  await L.salir(p);await L.login(p,'coordina');await L.sec(p,'main');
   await L.mod(p,`const b=state.bookings.find(x=>x.ref==='MAEU COORD001');b.containers[0].carrierId='c1';`);
   const cid=bb.containers[0].id;
   await p.evaluate(([b,c])=>{const sel=document.createElement('select');sel.dataset.act='reassign';sel.dataset.b=b;sel.dataset.c=c;

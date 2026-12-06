@@ -1,7 +1,7 @@
 /* L3 · Coordinación carga bookings desde el correo del cliente: mismo formulario + Cliente + correo adjunto.
    Queda «Cargado por coordinación» y aparece en el tablero del cliente, del transportista y de DP World. */
 module.exports={nombre:'Carga de bookings por coordinación',async run({browser,ok,L}){
-  const p=await L.abrir(browser);await L.login(p,'coordina');
+  const p=await L.abrir(browser);await L.login(p,'coordina');await L.sec(p,'main');
   ok(await L.hay(p,'[data-act="new"]'),'coordinación tiene «Cargar booking del cliente»');
   await L.act(p,'new');ok(await L.hay(p,'#ncli')&&await L.hay(p,'#nmail')&&await L.hay(p,'#nmailAt'),'formulario con cliente, correo y hora de llegada');
   ok(/Cargado por coordinación/.test(await L.texto(p)),'el formulario dice «Cargado por coordinación»');

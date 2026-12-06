@@ -33,7 +33,7 @@ module.exports={nombre:'Tramos y estados de bodega',async run({browser,ok,L}){
   await L.salir(p);await L.login(p,'costa');await L.act(p,'adv',{b:bid,c:cid,to:'transito'});await L.act(p,'doAdv',{b:bid,c:cid,to:'transito'});
   ok(/todavía no asigna el chofer del lleno/.test(await p.evaluate(()=>document.getElementById('aErr').textContent)),'sin chofer del tramo 2 no se retira de bodega');
   // coordinación asigna otra empresa
-  await L.salir(p);await L.login(p,'coordina');
+  await L.salir(p);await L.login(p,'coordina');await L.sec(p,'main');
   ok(await p.evaluate(id=>{const x=document.querySelector('.kb-card[data-id="'+id+'"]');return !!x&&/Listo · asignar chofer/.test(x.textContent);},bid),'la tarjeta dice «Listo · asignar chofer»');
   await L.act(p,'asig2',{b:bid,c:cid,car:'c2'});
   const op=await p.evaluate(()=>[...document.querySelectorAll('#fx-drv option')].map(o=>(o.disabled?'X ':'')+o.textContent));
@@ -46,7 +46,7 @@ module.exports={nombre:'Tramos y estados de bodega',async run({browser,ok,L}){
   for(const to of ['transito','entregado']){await L.act(p,'adv',{b:bid,c:cid,to});await L.act(p,'doAdv',{b:bid,c:cid,to});}
   c=await C();ok(c.status==='entregado'&&c.tramos[1].ret&&c.tramos[1].ent,'tramo 2: retirado de bodega y entregado en puerto');
   // corrección hacia atrás
-  await L.salir(p);await L.login(p,'coordina');
+  await L.salir(p);await L.login(p,'coordina');await L.sec(p,'main');
   await p.evaluate(([b,c])=>{const s=document.createElement('select');s.dataset.act='fix';s.dataset.b=b;s.dataset.c=c;s.innerHTML='<option value="retiro">r</option>';document.body.appendChild(s);s.value='retiro';s.dispatchEvent(new Event('change',{bubbles:true}));},[bid,cid]);
   c=await C();ok(c.status==='retiro'&&c.tramos.length===1&&c.bod.estado!=='completa','corregir hacia atrás borra el tramo 2 y la carga completa');
   ok(!p.errs.length,'sin errores JS '+p.errs.join(' | '));await p.context().close();

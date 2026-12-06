@@ -1105,3 +1105,4 @@ main.lm-main{padding-block:18px 56px}
 .lm .ch-opt.on{border-color:var(--green);background:color-mix(in srgb,var(--green) 9%,var(--card))}
 .lm .ch-opt.alt.on{border-color:var(--red);background:color-mix(in srgb,var(--red) 7%,var(--card))}
 .lm .ch-in{font-size:22px;padding:14px}
+.lm .vivo-at{font-family:'Barlow Condensed',sans-serif;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--t3)}
