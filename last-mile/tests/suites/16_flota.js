@@ -4,7 +4,7 @@ module.exports={nombre:'Flota de choferes y camiones',async run({browser,ok,L}){
   const p=await L.abrir(browser);await L.login(p,'costa');await L.sec(p,'flota');let t=await L.texto(p);
   ok(/Mi flota/.test(t)&&!(await L.hay(p,'[data-act="flotaC"]')),'el transportista ve solo su flota');
   ok(/Licencia vencida/.test(t)&&/Carnet vencido · Manzanillo/.test(t)&&/Seguro vencido/.test(t),'marca licencia, carnet y seguro vencidos');
-  ok(/8-•••-1203/.test(t)&&!/8-745-1203/.test(t),'la cédula se muestra oculta');
+  const tv=await p.evaluate(()=>document.getElementById('view').textContent);ok(/8-•••-1203/.test(tv)&&!/8-745-1203/.test(tv),'la cédula se muestra oculta');
   // agregar chofer: valida cédula
   await L.act(p,'flCho',{c:'c1',id:''});await p.fill('#fc-n','Rubén Díaz');await p.fill('#fc-ced','8745');await p.fill('#fc-lv','2027-12-31');
   await L.act(p,'flChoSave',{c:'c1',id:''});ok(/formato/.test(await p.evaluate(()=>document.getElementById('fc-err').textContent)),'valida el formato de la cédula');
