@@ -1092,3 +1092,16 @@ main.lm-main{padding-block:18px 56px}
 .lm .ch-ok{background:color-mix(in srgb,var(--green) 10%,var(--card));border:1px solid color-mix(in srgb,var(--green) 45%,transparent);border-radius:14px;padding:16px;font-size:16px}
 .lm .ch-ok b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:22px;text-transform:uppercase;color:var(--green)}
 .lm .ch-net{background:color-mix(in srgb,var(--amber) 12%,var(--card));border:1px solid color-mix(in srgb,var(--amber) 50%,transparent);border-radius:12px;padding:10px 12px;font-size:14px}
+/* ===== Módulo bodega (L8) ===== */
+.lm .lg-q{font-size:15px;margin:6px 0 2px;text-align:center}
+.lm .lg-pick{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:64px}
+.lm .lg-pick small{font-family:Barlow,sans-serif;text-transform:none;letter-spacing:0;font-weight:500;font-size:12px;color:#55547a}
+.lm .ch-card.mute:before{background:var(--b2)}
+.lm .ch-card:disabled{cursor:default}
+.lm .ch-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:8px}
+.lm .ch-grid span{display:block;font-family:'Barlow Condensed',sans-serif;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--t3)}
+.lm .ch-grid b{font-size:15px;font-weight:600}
+.lm .ch-opt small{display:block;font-family:Barlow,sans-serif;font-weight:500;font-size:13px;text-transform:none;color:var(--t2);margin-top:2px}
+.lm .ch-opt.on{border-color:var(--green);background:color-mix(in srgb,var(--green) 9%,var(--card))}
+.lm .ch-opt.alt.on{border-color:var(--red);background:color-mix(in srgb,var(--red) 7%,var(--card))}
+.lm .ch-in{font-size:22px;padding:14px}
