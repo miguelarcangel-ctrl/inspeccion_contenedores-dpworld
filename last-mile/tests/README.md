@@ -23,5 +23,9 @@ Si `require('playwright')` no se encuentra, usar `NODE_PATH=/opt/node22/lib/node
 | 09 Bitácora, calendario y reportes | Filtros, vistas de semana y día, indicadores y períodos |
 | 10 Rampas, reasignar y cancelar | Rampa, avance y sello; reasignación con incidencia; cancelación del cliente |
 | 11 WhatsApp y Uso de la app | Contactos por área; espacio, adopción, calidad y filtro de días |
+| 12 a 20 | Módulos, coordinación, carga, documentos, flota, tramos, chofer, bodega y tablero en vivo (L2 a L9) |
+| 21 Avisos, WhatsApp y tutorial | Cada evento llega al perfil correcto y a nadie más (chofer dueño del tramo, bodega, transportista, coordinación, admin en la alerta); centro de avisos; soluciones rápidas de WhatsApp por perfil; tutorial de cada perfil |
 
 Cómo están hechas: el script de la app vive dentro de una IIFE, así que las pruebas actúan como un usuario (botones con `data-act`, campos del formulario) y leen o preparan datos en `localStorage` (`lib.js`: `act`, `st`, `mod`). Cada tarea nueva del plan agrega su grupo aquí y todo debe quedar en verde antes de fusionar.
+
+El tutorial no se abre solo cuando el navegador está controlado por una prueba (`navigator.webdriver`); el grupo 21 quita esa marca para comprobar que sale la primera vez.
