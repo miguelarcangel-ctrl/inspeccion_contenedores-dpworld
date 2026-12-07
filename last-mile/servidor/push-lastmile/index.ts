@@ -5,6 +5,8 @@
 //   {accion:'avisos', token, key, ids}            → manda por push los avisos que esa sesión acaba de crear (lm_avisos), una sola vez
 //   {accion:'subir',  token, key, ruta}           → URL firmada para subir un archivo (PDF, JPG o PNG hasta 10 MB)
 //   {accion:'ver',    token, key, ruta}           → URL firmada de 10 min para ver o descargar
+//   {accion:'limpiar', token, key:'dp_bridge_test'} → borra los archivos de pruebas (solo admin)
+// En demo y pruebas hay un tope de archivos (TOPE) para que la base no crezca.
 // Las claves VAPID viven en lm_push_config; los archivos en el bucket privado lm-archivos/<key>/<ruta>.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import webpush from 'npm:web-push@3.6.7';
@@ -13,6 +15,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const KEYS = ['dp_bridge', 'dp_bridge_demo', 'dp_bridge_test'];
 const txt = (s: unknown, n: number) => String(s ?? '').slice(0, n);
+const TOPE = 30;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -33,12 +36,25 @@ Deno.serve(async (req) => {
   const { data: ses } = await sb.from('lm_sesiones').select('quien, rol, expires_at').eq('token', body.token).eq('key', body.key).maybeSingle();
   if (!ses || new Date(ses.expires_at) < new Date()) return json({ error: 'SESION' }, 401);
 
+  if (body.accion === 'limpiar') {
+    if (body.key !== 'dp_bridge_test' || ses.rol !== 'admin') return json({ error: 'PERMISO' }, 403);
+    const { data: nombres } = await sb.rpc('lm_archivos', { p_key: body.key });
+    const L = (nombres || []).map((x: any) => typeof x === 'string' ? x : x.lm_archivos);
+    if (L.length) await sb.storage.from('lm-archivos').remove(L);
+    return json({ ok: true, borrados: L.length });
+  }
+
   if (body.accion === 'subir' || body.accion === 'ver') {
     const ruta = txt(body.ruta, 300);
     const { data: ok } = await sb.rpc('lm_ruta_ok', { p_token: body.token, p_key: body.key, p_ruta: ruta });
     if (!ok) return json({ error: 'PERMISO' }, 403);
     const path = body.key + '/' + ruta;
     if (body.accion === 'subir') {
+      if (body.key !== 'dp_bridge') {
+        const { data: nombres } = await sb.rpc('lm_archivos', { p_key: body.key });
+        const L = (nombres || []).map((x: any) => typeof x === 'string' ? x : x.lm_archivos);
+        if (L.length >= TOPE && !L.includes(path)) return json({ error: 'LIMITE', tope: TOPE }, 409);
+      }
       const { data, error } = await sb.storage.from('lm-archivos').createSignedUploadUrl(path, { upsert: true });
       return error ? json({ error: 'STORAGE', detalle: error.message }, 500) : json({ ok: true, url: data.signedUrl, path });
     }
