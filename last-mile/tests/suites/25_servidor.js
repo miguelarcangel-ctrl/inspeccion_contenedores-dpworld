@@ -19,6 +19,8 @@ module.exports={nombre:'Servidor (Supabase)',async run({ok,L}){
 
   // 1 · admin reinicia el espacio de pruebas
   const A=await tel({w:1280,h:900});
+  // el espacio de pruebas empieza vacío: la app lo siembra con los datos de ejemplo al abrir
+  ok(await hasta(async()=>{const r=await rpc(A,'lm_bodega_publica',{p_key:SRV.key});return r.st===200&&r.j.length>0;},30000)>=0,'el espacio de pruebas vacío se siembra al abrir la app');
   const okA=await entrar(A,'admin');ok(okA>=0,'admin entra con usuario y contraseña validados en el servidor');
   if(okA<0){ok(false,'el servidor no responde: '+(await A.evaluate(()=>document.getElementById('lg-err').textContent)));await browser.close();return;}
   await L.act(A,'reset');
@@ -100,5 +102,11 @@ module.exports={nombre:'Servidor (Supabase)',async run({ok,L}){
   r=await rpc(A,'lm_login',{p_key:SRV.key,p_u:'admin',p_pass:'otra'});ok(r.st>=400&&/CREDENCIALES/.test(JSON.stringify(r.j)),'contraseña equivocada: negado');
 
   for(const p of [A,C,Bd,T])ok(!p.errs.length,'sin errores JS '+p.errs.join(' | '));
+
+  // 9 · la prueba no deja nada en la base: se vacía el espacio de pruebas (archivos y filas)
+  const f=await A.evaluate(async([S,tok])=>(await fetch(S.url+'/functions/v1/push-lastmile',{method:'POST',headers:{apikey:S.anon,Authorization:'Bearer '+S.anon,'Content-Type':'application/json'},body:JSON.stringify({accion:'limpiar',key:S.key,token:tok})})).json(),[SRV,tk]);
+  ok(f&&f.ok,'archivos de prueba borrados de Storage ('+(f&&f.borrados)+')');
+  r=await rpc(A,'lm_limpiar_prueba',{p_token:tk});ok(r.st===200&&r.j.ok,'espacio de pruebas vaciado al terminar');
+  r=await rpc(A,'lm_bodega_publica',{p_key:SRV.key});ok(r.st===200&&Array.isArray(r.j)&&!r.j.length,'la base queda sin datos de prueba');
   await browser.close();
 }};

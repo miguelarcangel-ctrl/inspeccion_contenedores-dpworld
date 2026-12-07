@@ -625,3 +625,88 @@ end $$;
 -- Archivos (documentos y pruebas): bucket privado; solo URLs firmadas por push-lastmile
 insert into storage.buckets(id,name,public,file_size_limit) values ('lm-archivos','lm-archivos',false,10485760)
   on conflict (id) do nothing;
+
+
+-- ===== Topes de demo y pruebas (migraciones lm_topes_demo_prueba y lm_archivos_lista) =====
+-- Demo y pruebas no crecen: se recortan bitácora, marcas, avisos, sesiones y filas borradas.
+-- Producción (dp_bridge) sigue sin UPDATE ni DELETE en bitácora y marcas.
+create or replace function public.lm_inmutable() returns trigger language plpgsql set search_path='' as $$
+begin
+  if tg_op='DELETE' and old.key in ('dp_bridge_demo','dp_bridge_test') then return old; end if;
+  raise exception 'INMUTABLE: % no admite %', tg_table_name, tg_op;
+end $$;
+
+create or replace function public.lm_recortar(p_key text) returns void
+language plpgsql security definer set search_path='' as $$
+begin
+  if p_key not in ('dp_bridge_demo','dp_bridge_test') then return; end if;
+  delete from public.lm_bitacora where key=p_key and id not in (select id from public.lm_bitacora where key=p_key order by id desc limit 300);
+  delete from public.lm_marcas where key=p_key and id not in (select id from public.lm_marcas where key=p_key order by id desc limit 300);
+  delete from public.lm_avisos where key=p_key and id not in (select id from public.lm_avisos where key=p_key order by id desc limit 100);
+  delete from public.lm_sesiones where key=p_key and creado<now()-interval '2 days';
+  delete from public.lm_contenedores where key=p_key and borrado and actualizado<now()-interval '10 minutes';
+  delete from public.lm_bookings where key=p_key and borrado and actualizado<now()-interval '10 minutes';
+  delete from public.lm_choferes where key=p_key and borrado and actualizado<now()-interval '10 minutes';
+  delete from public.lm_camiones where key=p_key and borrado and actualizado<now()-interval '10 minutes';
+  delete from public.lm_personal where key=p_key and borrado and actualizado<now()-interval '10 minutes';
+end $$;
+
+create or replace function public.lm_guardar(p_token uuid, p_key text, p_cambios jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare r jsonb;
+begin
+  r := public.lm_aplicar(public.lm_ses(p_token,p_key), p_cambios, true);
+  perform public.lm_recortar(p_key);
+  return r;
+end $$;
+
+create or replace function public.lm_reiniciar(p_token uuid, p_key text, p_cambios jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare s public.lm_sesiones; r jsonb;
+begin
+  s := public.lm_ses(p_token,p_key);
+  if s.rol<>'admin' or p_key not in ('dp_bridge_demo','dp_bridge_test') then raise exception 'PERMISO'; end if;
+  update public.lm_contenedores set borrado=true, v=nextval('public.lm_v'), actualizado=now() where key=p_key and not borrado;
+  update public.lm_bookings set borrado=true, v=nextval('public.lm_v'), actualizado=now() where key=p_key and not borrado;
+  update public.lm_choferes set borrado=true, v=nextval('public.lm_v'), actualizado=now() where key=p_key and not borrado;
+  update public.lm_camiones set borrado=true, v=nextval('public.lm_v'), actualizado=now() where key=p_key and not borrado;
+  update public.lm_personal set borrado=true, v=nextval('public.lm_v'), actualizado=now() where key=p_key and not borrado;
+  delete from public.lm_avisos where key=p_key;
+  delete from public.lm_marcas where key=p_key;
+  insert into public.lm_bitacora(key,quien,rol,texto) values (p_key,s.quien,s.rol,'Demo reiniciada con datos de ejemplo');
+  r := public.lm_aplicar(s, p_cambios - 'log', false);
+  delete from public.lm_contenedores where key=p_key and borrado;
+  delete from public.lm_bookings where key=p_key and borrado;
+  delete from public.lm_choferes where key=p_key and borrado;
+  delete from public.lm_camiones where key=p_key and borrado;
+  delete from public.lm_personal where key=p_key and borrado;
+  perform public.lm_recortar(p_key);
+  return r;
+end $$;
+
+create or replace function public.lm_limpiar_prueba(p_token uuid) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare s public.lm_sesiones; k text := 'dp_bridge_test';
+begin
+  s := public.lm_ses(p_token,k);
+  if s.rol<>'admin' then raise exception 'PERMISO'; end if;
+  delete from public.lm_contenedores where key=k; delete from public.lm_bookings where key=k;
+  delete from public.lm_choferes where key=k; delete from public.lm_camiones where key=k; delete from public.lm_personal where key=k;
+  delete from public.lm_bloques where key=k; delete from public.lm_bitacora where key=k; delete from public.lm_marcas where key=k;
+  delete from public.lm_avisos where key=k; delete from public.lm_push_subs where key=k; delete from public.lm_usuarios where key=k;
+  delete from public.lm_sesiones where key=k;
+  return jsonb_build_object('ok',true);
+end $$;
+
+create or replace function public.lm_archivos(p_key text) returns setof text
+language sql stable security definer set search_path='' as $$
+  select name from storage.objects where bucket_id='lm-archivos' and name like p_key||'/%' $$;
+
+revoke all on function public.lm_recortar(text) from public, anon, authenticated;
+revoke all on function public.lm_archivos(text) from public, anon, authenticated;
+revoke all on function public.lm_guardar(uuid,text,jsonb) from public, anon, authenticated;
+grant execute on function public.lm_guardar(uuid,text,jsonb) to anon, authenticated;
+revoke all on function public.lm_reiniciar(uuid,text,jsonb) from public, anon, authenticated;
+grant execute on function public.lm_reiniciar(uuid,text,jsonb) to anon, authenticated;
+revoke all on function public.lm_limpiar_prueba(uuid) from public, anon, authenticated;
+grant execute on function public.lm_limpiar_prueba(uuid) to anon, authenticated;

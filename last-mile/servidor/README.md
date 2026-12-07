@@ -36,6 +36,17 @@ Supabase, proyecto `control-horas-dpworld` (compartido con Control de Horas). To
 - **Avisos**: cada aviso queda en `lm_avisos` y se ve en el centro de avisos de quien lo recibe, en cualquier equipo.
   - `push-lastmile` lo manda por web-push (claves VAPID en `lm_push_config`) a los teléfonos registrados, aunque la app esté cerrada.
 
+## Topes de demo y pruebas
+Mientras se prueba y se muestra la demo, la base no crece más de lo que tienen los datos de ejemplo:
+- **Bitácora, marcas, avisos y sesiones** de `dp_bridge_demo` y `dp_bridge_test`: se guarda solo lo más reciente (300, 300, 100 y 2 días). Se recorta cada vez que alguien guarda (`lm_recortar`).
+- **Filas borradas**: se eliminan de verdad a los 10 minutos.
+- **Reiniciar la demo** reemplaza los datos en vez de dejar los anteriores como borrados.
+- **Archivos**: tope de 30 por espacio en demo y pruebas.
+- **La prueba automática (suite 25)** vacía el espacio de pruebas al terminar, archivos incluidos (`lm_limpiar_prueba` y la acción `limpiar` de `push-lastmile`).
+- **Producción (`dp_bridge`) no tiene estos recortes**: su bitácora y sus marcas no se pueden borrar.
+
+Cuando terminen las pruebas y las demostraciones, se borra todo el espacio `dp_bridge_demo`.
+
 ## Espacios de datos (`key`)
 | key | Uso |
 |---|---|
