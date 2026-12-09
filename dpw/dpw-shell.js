@@ -49,7 +49,7 @@ DPW.tema=()=>document.documentElement.getAttribute('data-theme')==='light'?'ligh
 function pintarTema(){
   const claro=DPW.tema()==='light';
   document.querySelectorAll('[data-dpw="tema"]').forEach(b=>DPW.botonTema(b,claro));
-  const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',claro?'#1A1060':'#0d0b28');
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',claro?'#0f3b45':'#0b1519');
 }
 DPW.ponerTema=function(t){
   document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');

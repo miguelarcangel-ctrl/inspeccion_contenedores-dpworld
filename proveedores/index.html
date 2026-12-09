@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Facturas y Pagos a Proveedores — DP World</title>
+<title>Facturas y Pagos a Proveedores</title>
 <script>(function(){var t;try{t=localStorage.getItem('dpw_tema')}catch(e){}document.documentElement.setAttribute('data-theme',t==='light'||t==='dark'?t:'light');})();</script>
-<meta name="theme-color" content="#1A1060">
+<meta name="theme-color" content="#0f3b45">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="dpw/pwa/favicon-32.png">
 <link rel="apple-touch-icon" href="dpw/pwa/apple-touch-icon.png">
@@ -16,15 +16,15 @@
 <style>
 :root{
   --bg:#F2F3F8;--card:#fff;--card2:#F8F9FC;--t:#1B1B2F;--t2:#5b6075;--t3:#8a90a6;--b:#E2E8F0;--b2:#cfd6e4;
-  --ind:#1A1060;--ind-h:#2A1F8F;--ind-t:#1A1060;--prim:#3E3C90;
-  --ok:#00996b;--ok-bg:rgba(0,195,137,.12);--warn:#b87300;--warn-bg:rgba(245,162,11,.14);--err:#E8003D;--err-bg:rgba(232,0,61,.09);
-  --info:#0077b3;--info-bg:rgba(0,153,230,.1);--neu-bg:rgba(26,16,96,.06);
-  --sh:0 1px 2px rgba(26,16,96,.06),0 4px 16px rgba(26,16,96,.05);
+  --ind:#0f3b45;--ind-h:#12606b;--ind-t:#0f3b45;--prim:#14707e;
+  --ok:#1f8f63;--ok-bg:rgba(47,179,128,.12);--warn:#b87300;--warn-bg:rgba(245,162,11,.14);--err:#e5484d;--err-bg:rgba(229,72,77,.09);
+  --info:#0077b3;--info-bg:rgba(0,153,230,.1);--neu-bg:rgba(15,59,69,.06);
+  --sh:0 1px 2px rgba(15,59,69,.06),0 4px 16px rgba(15,59,69,.05);
   --fd:'Barlow Condensed','Arial Narrow',Arial,sans-serif;--fb:'Barlow','Segoe UI',Arial,sans-serif;
 }
 html[data-theme="dark"]{
-  --bg:#0d0b28;--card:#16143d;--card2:#1e1c50;--t:#fff;--t2:rgba(255,255,255,.66);--t3:rgba(255,255,255,.42);--b:rgba(255,255,255,.1);--b2:rgba(255,255,255,.2);
-  --ind-t:#b3b1f5;--ok:#00C389;--warn:#f5a20b;--err:#ff4d79;--info:#4cc0ff;--neu-bg:rgba(255,255,255,.07);
+  --bg:#0b1519;--card:#11222a;--card2:#172d36;--t:#fff;--t2:rgba(255,255,255,.66);--t3:rgba(255,255,255,.42);--b:rgba(255,255,255,.1);--b2:rgba(255,255,255,.2);
+  --ind-t:#b8e4ee;--ok:#2fb380;--warn:#f5a20b;--err:#ff4d79;--info:#4cc0ff;--neu-bg:rgba(255,255,255,.07);
   --sh:0 1px 2px rgba(0,0,0,.3);
 }
 *{box-sizing:border-box}
@@ -37,7 +37,7 @@ main{max-width:1200px;margin:0 auto;padding:22px 16px 96px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 16px;border-radius:9px;border:1px solid var(--b2);background:var(--card);color:var(--ind-t);font:700 13px var(--fd);letter-spacing:.8px;text-transform:uppercase;cursor:pointer;white-space:nowrap}
 .btn:hover{background:var(--card2)}
 .btn.pri{background:var(--ind);border-color:var(--ind);color:#fff}.btn.pri:hover{background:var(--ind-h)}
-html[data-theme="dark"] .btn.pri{background:#3E3C90;border-color:#3E3C90}
+html[data-theme="dark"] .btn.pri{background:#14707e;border-color:#14707e}
 .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .btn.mal{color:var(--err);border-color:var(--err)}
 .btn.sm{height:30px;padding:0 10px;font-size:12px}
@@ -53,7 +53,7 @@ html[data-theme="dark"] .btn.pri{background:#3E3C90;border-color:#3E3C90}
 .kpi .v{margin-top:6px;font:800 28px/1 var(--fd);letter-spacing:.3px}
 .kpi .s{margin-top:6px;font-size:12px;color:var(--t2)}
 .kpi.err .v{color:var(--err)}.kpi.warn .v{color:var(--warn)}.kpi.ok .v{color:var(--ok)}
-.kpi{border-top:3px solid var(--b2)}.kpi.err{border-top-color:var(--err)}.kpi.warn{border-top-color:#f5a20b}.kpi.ok{border-top-color:#00C389}
+.kpi{border-top:3px solid var(--b2)}.kpi.err{border-top-color:var(--err)}.kpi.warn{border-top-color:#f5a20b}.kpi.ok{border-top-color:#2fb380}
 .filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .in,.sel,textarea.in{height:38px;padding:0 12px;border:1px solid var(--b2);border-radius:9px;background:var(--card);color:var(--t);min-width:0}
 textarea.in{height:auto;padding:10px 12px;resize:vertical}
@@ -61,7 +61,7 @@ textarea.in{height:auto;padding:10px 12px;resize:vertical}
 .adj{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--b);border-radius:9px;background:var(--card2);font-size:14px}
 .adj .nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .adj .mut{white-space:nowrap}
-.in:focus,.sel:focus{outline:2px solid rgba(0,195,137,.6);outline-offset:0}
+.in:focus,.sel:focus{outline:2px solid rgba(47,179,128,.6);outline-offset:0}
 .filtros .in{flex:1 1 220px}
 .tw{overflow-x:auto;border:1px solid var(--b);border-radius:12px;background:var(--card)}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -76,10 +76,10 @@ tbody tr.clic{cursor:pointer}tbody tr.clic:hover td{background:var(--neu-bg)}
 @media (max-width:640px){.hide-sm{display:none}}
 .show-sm{display:none}@media (max-width:640px){.show-sm{display:block}}
 .chip{display:inline-block;padding:3px 9px;border-radius:20px;font:700 11px var(--fd);letter-spacing:.8px;text-transform:uppercase;white-space:nowrap;background:var(--neu-bg);color:var(--t2)}
-.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.err{background:var(--err-bg);color:var(--err)}.chip.info{background:var(--info-bg);color:var(--info)}.chip.ind{background:rgba(62,60,144,.14);color:var(--ind-t)}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.err{background:var(--err-bg);color:var(--err)}.chip.info{background:var(--info-bg);color:var(--info)}.chip.ind{background:rgba(20,112,126,.14);color:var(--ind-t)}
 .aviso{padding:11px 14px;border-radius:10px;font-size:13.5px;margin-bottom:12px;border:1px solid}
 .aviso.warn{background:var(--warn-bg);border-color:rgba(245,162,11,.4);color:var(--t)}
-.aviso.err{background:var(--err-bg);border-color:rgba(232,0,61,.3);color:var(--t)}
+.aviso.err{background:var(--err-bg);border-color:rgba(229,72,77,.3);color:var(--t)}
 .aviso.info{background:var(--info-bg);border-color:rgba(0,153,230,.3);color:var(--t)}
 .aviso b{font-weight:700}
 .tareas{display:grid;gap:8px}
@@ -87,10 +87,10 @@ tbody tr.clic{cursor:pointer}tbody tr.clic:hover td{background:var(--neu-bg)}
 .tarea:hover{border-color:var(--b2)}
 .tarea .n{font:800 22px/1 var(--fd);color:var(--ind-t);min-width:34px;text-align:right}
 .barra{height:8px;border-radius:5px;background:var(--neu-bg);overflow:hidden}
-.barra i{display:block;height:100%;background:#00C389;border-radius:5px}
+.barra i{display:block;height:100%;background:#2fb380;border-radius:5px}
 .barra.warn i{background:#f5a20b}.barra.err i{background:var(--err)}
 /* modal */
-.mod-ov{position:fixed;inset:0;z-index:300;background:rgba(13,11,40,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px 96px;overflow-y:auto}
+.mod-ov{position:fixed;inset:0;z-index:300;background:rgba(11,21,25,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px 96px;overflow-y:auto}
 .mod{width:100%;max-width:720px;background:var(--card);border:1px solid var(--b);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .mod-h{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--b)}
 .mod-h h3{margin:0;font:800 20px var(--fd);text-transform:uppercase;letter-spacing:.6px;color:var(--ind-t)}
@@ -106,7 +106,7 @@ tbody tr.clic{cursor:pointer}tbody tr.clic:hover td{background:var(--neu-bg)}
 .f .in,.f .sel{width:100%}
 .sec{margin:6px 0 0;font:800 13px var(--fd);letter-spacing:1px;text-transform:uppercase;color:var(--ind-t);grid-column:1/-1;padding-top:8px;border-top:1px solid var(--b)}
 .chk{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--b);border-radius:9px;background:var(--card2);cursor:pointer;font-size:14px}
-.chk input{margin-top:3px;accent-color:#00C389;width:16px;height:16px}
+.chk input{margin-top:3px;accent-color:#2fb380;width:16px;height:16px}
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 16px;margin-bottom:14px}
 @media (max-width:560px){.kv{grid-template-columns:repeat(2,1fr)}}
 .kv div span{display:block;font:700 10.5px var(--fd);letter-spacing:1px;text-transform:uppercase;color:var(--t3)}
@@ -115,10 +115,10 @@ tbody tr.clic{cursor:pointer}tbody tr.clic:hover td{background:var(--neu-bg)}
 .hist li{display:flex;gap:10px;color:var(--t2)}.hist li b{color:var(--t);font-weight:600}
 .hist time{flex:none;min-width:118px;font-variant-numeric:tabular-nums;color:var(--t3)}
 .err-msg{color:var(--err);font-size:13px;font-weight:600;min-height:18px;margin-top:10px}
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:400;max-width:min(520px,92vw);padding:12px 18px;border-radius:10px;background:#1A1060;color:#fff;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
-.toast.mal{background:#E8003D}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:400;max-width:min(520px,92vw);padding:12px 18px;border-radius:10px;background:#0f3b45;color:#fff;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.toast.mal{background:#e5484d}
 .demo-note{margin-top:12px;font-size:.74rem;color:#64748B;text-align:center;line-height:1.5}
-.demo-note b{color:#1A1060}
+.demo-note b{color:#0f3b45}
 .tot{display:flex;justify-content:flex-end;gap:24px;margin-top:10px;font-size:14px}
 .tot b{font:800 20px var(--fd)}
 
@@ -129,14 +129,14 @@ tbody tr.clic{cursor:pointer}tbody tr.clic:hover td{background:var(--neu-bg)}
 .nt-i div{display:grid;gap:2px;min-width:0}.nt-i b{font-size:14px;font-weight:600}.nt-i span{font-size:12px;color:var(--t2)}
 .sw{position:relative;flex:none;width:46px;height:26px;border-radius:13px;border:1px solid var(--b2);background:var(--neu-bg);cursor:pointer;transition:background .2s,border-color .2s;padding:0}
 .sw i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .2s}
-.sw.on{background:#00C389;border-color:#00C389}.sw.on i{transform:translateX(20px)}
+.sw.on{background:#2fb380;border-color:#2fb380}.sw.on i{transform:translateX(20px)}
 .link{background:none;border:0;padding:0;color:var(--ind-t);font:700 12.5px var(--fb);text-decoration:underline;cursor:pointer}
 .ntf-state{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--neu-bg);margin-bottom:10px}
-.ntf-state .dot{width:10px;height:10px;border-radius:50%;background:var(--t3);flex:none}.ntf-state.on .dot{background:#00C389}
+.ntf-state .dot{width:10px;height:10px;border-radius:50%;background:var(--t3);flex:none}.ntf-state.on .dot{background:#2fb380}
 .ntf-state b{display:block;font-size:14px}.ntf-state span{font-size:12.5px;color:var(--t2)}
 .ntf-steps{margin:6px 0 0;padding-left:20px;font-size:13.5px;line-height:1.6}
 .notif{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--b);border-radius:10px;background:var(--card);cursor:pointer}
-.notif:hover{border-color:var(--b2)}.notif.nueva{border-left:3px solid #00C389;background:var(--card2)}
+.notif:hover{border-color:var(--b2)}.notif.nueva{border-left:3px solid #2fb380;background:var(--card2)}
 .notif b{display:block;font-size:14px}.notif p{margin:2px 0 0;font-size:13px;color:var(--t2)}.notif time{margin-left:auto;flex:none;font-size:12px;color:var(--t3);white-space:nowrap}
 /* WhatsApp flotante (como Last Mile) */
 .wa-fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:350;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
@@ -153,22 +153,22 @@ a.wa-i:hover{background:#f2fbf5}.wa-i b{font-size:14px}.wa-i span{font-size:12.5
 .wa-note{padding:10px 14px;border-top:1px solid #eef0f4;background:#fafafa;font-size:11.5px;color:#64748B;line-height:1.4}
 /* tutorial (como Control de Horas) */
 .tour{position:fixed;inset:0;z-index:2000}
-.tour-hole{position:fixed;border-radius:10px;box-shadow:0 0 0 9999px rgba(8,6,30,.62);transition:all .25s ease;pointer-events:none;outline:2px solid #00C389;outline-offset:3px}
+.tour-hole{position:fixed;border-radius:10px;box-shadow:0 0 0 9999px rgba(6,13,16,.62);transition:all .25s ease;pointer-events:none;outline:2px solid #2fb380;outline-offset:3px}
 .tour-hole.sin{width:0;height:0;left:50%;top:40%;outline:none}
 .tour-card{position:fixed;width:min(360px,calc(100vw - 24px));background:var(--card);color:var(--t);border:1px solid var(--b);border-radius:14px;padding:16px 16px 12px;box-shadow:0 18px 50px rgba(0,0,0,.4);transition:top .25s ease,left .25s ease}
 .tour-paso{font:700 11px var(--fd);letter-spacing:1.4px;text-transform:uppercase;color:var(--ok)}
 .tour-card h3{font:800 1.25rem var(--fd);letter-spacing:.3px;margin:4px 0 6px;text-transform:uppercase;color:var(--ind-t)}
 .tour-card p{font-size:.88rem;line-height:1.5;color:var(--t2);margin:0}
 .tour-nav{display:flex;gap:8px;align-items:center;margin-top:14px}.tour-nav .tour-saltar{margin-right:auto}
-.tour-puntos{display:flex;gap:4px;margin-top:12px;flex-wrap:wrap}.tour-puntos i{width:6px;height:6px;border-radius:50%;background:var(--b2)}.tour-puntos i.on{background:#00C389}
+.tour-puntos{display:flex;gap:4px;margin-top:12px;flex-wrap:wrap}.tour-puntos i{width:6px;height:6px;border-radius:50%;background:var(--b2)}.tour-puntos i.on{background:#2fb380}
 /* mapa de pagos */
 .mapa th.mes{text-align:center}
 .mapa thead th:first-child{left:0;z-index:2}
 .mapa td.cel{text-align:center;padding:6px}
 .mapa .c{display:block;min-width:92px;padding:8px 6px;border-radius:8px;border:1px solid transparent;cursor:pointer;font-variant-numeric:tabular-nums}
 .mapa .c b{display:block;font:800 15px var(--fd);letter-spacing:.3px}.mapa .c small{display:block;font-size:11px;margin-top:2px}
-.mapa .c.verde{background:rgba(0,195,137,.16);border-color:rgba(0,195,137,.45);color:var(--ok)}
-.mapa .c.rojo{background:rgba(232,0,61,.13);border-color:rgba(232,0,61,.45);color:var(--err)}
+.mapa .c.verde{background:rgba(47,179,128,.16);border-color:rgba(47,179,128,.45);color:var(--ok)}
+.mapa .c.rojo{background:rgba(229,72,77,.13);border-color:rgba(229,72,77,.45);color:var(--err)}
 .mapa .c.ambar{background:var(--warn-bg);border-color:rgba(245,162,11,.45);color:var(--warn)}
 .mapa .c.vac{color:var(--t3);cursor:default}
 .mapa .c.gris{background:var(--neu-bg);border-color:var(--b2);border-style:dashed;color:var(--t2)}
@@ -180,7 +180,7 @@ a.wa-i:hover{background:#f2fbf5}.wa-i b{font-size:14px}.wa-i span{font-size:12.5
 .hilo{display:grid;gap:8px;margin-bottom:14px}
 .msg{max-width:88%;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45}
 .msg.prov{background:var(--card2);border:1px solid var(--b);justify-self:start}
-.msg.dpw{background:rgba(62,60,144,.1);border:1px solid rgba(62,60,144,.25);justify-self:end}
+.msg.dpw{background:rgba(20,112,126,.1);border:1px solid rgba(20,112,126,.25);justify-self:end}
 .msg small{display:block;font-size:11.5px;color:var(--t3);margin-bottom:3px}
 .msg .prog{margin-top:6px;font-weight:700;color:var(--ok)}
 @media (prefers-reduced-motion:reduce){.sw,.sw i,.wa-btn,.tour-hole,.tour-card{transition:none}}
@@ -193,14 +193,14 @@ a.wa-i:hover{background:#f2fbf5}.wa-i b{font-size:14px}.wa-i span{font-size:12.5
   <button type="button" class="dpw-lg-install" data-dpw="instalar" hidden>Instalar app</button>
   <div class="dpw-lg-art" aria-hidden="true"><svg data-dpw-art></svg></div>
   <div class="dpw-lg-hero">
-    <div class="dpw-lg-kick">DP World · Proveedores</div>
+    <div class="dpw-lg-kick">Facturas y Pagos</div>
     <h1 class="dpw-lg-h1"><span>Alianzas</span> <em>estratégicas.</em></h1>
     <p class="dpw-lg-lead">Proveedores, facturas y pagos con su aprobación, en un solo lugar.</p>
   </div>
   <svg class="dpw-lg-ground" data-dpw-ground aria-hidden="true"></svg>
   <div class="dpw-lg-card">
     <div class="dpw-lg-logo">
-      <img src="dpw/assets/dpworld-logo-fondo-claro.png" alt="DP World">
+      <span class="marca marca-lg" aria-hidden="true">FP</span>
       <div class="dpw-lg-app">Facturas y Pagos a Proveedores</div>
       <div class="dpw-lg-ref">DAL · Colón Logistics Park · Panamá</div>
     </div>
@@ -211,7 +211,7 @@ a.wa-i:hover{background:#f2fbf5}.wa-i b{font-size:14px}.wa-i span{font-size:12.5
       <button class="dpw-lg-btn" type="submit">Ingresar</button>
     </form>
     <div class="demo-note">Prototipo · DP World: <b>coordinador</b>, <b>aprobador</b> o <b>admin</b> · Proveedor: <b>istmo</b> o <b>montacargas</b> · contraseña <b>1234</b></div>
-    <div class="dpw-lg-foot">Uso interno exclusivo · DP World Panamá</div>
+    <div class="dpw-lg-foot">Uso interno exclusivo</div>
   </div>
 </div>
 
@@ -219,8 +219,8 @@ a.wa-i:hover{background:#f2fbf5}.wa-i b{font-size:14px}.wa-i span{font-size:12.5
 <header class="dpw-hdr">
   <div class="dpw-hdr-l">
     <button type="button" class="dpw-burger" data-dpw="menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="dpwDrawer"><span></span><span></span><span></span></button>
-    <div class="dpw-logo"><img src="dpw/assets/dpworld-logo-fondo-claro.png" alt="DP World"></div>
-    <div><div class="dpw-title">DP WORLD</div><div class="dpw-sub">Facturas y Pagos a Proveedores</div></div>
+    <div class="dpw-logo"><span class="marca" aria-hidden="true">FP</span></div>
+    <div><div class="dpw-title">Facturas y Pagos</div><div class="dpw-sub">Proveedores</div></div>
   </div>
   <div class="dpw-hdr-r">
     <button type="button" class="dpw-hbtn dpw-install dpw-hide-sm" data-dpw="instalar" hidden>Instalar</button>
@@ -233,7 +233,7 @@ a.wa-i:hover{background:#f2fbf5}.wa-i b{font-size:14px}.wa-i span{font-size:12.5
 <!-- MENÚ DESPLEGABLE -->
 <div class="dpw-ov" id="dpwOv" data-dpw="menu-close" hidden></div>
 <nav class="dpw-drawer" id="dpwDrawer" aria-label="Menú principal" aria-hidden="true">
-  <div class="dpw-drawer-h"><div class="dpw-logo"><img src="dpw/assets/dpworld-logo-fondo-claro.png" alt="DP World"></div><div><div class="dpw-title">DP WORLD</div><div class="dpw-sub">Proveedores</div></div><button type="button" class="dpw-close" data-dpw="menu-close" aria-label="Cerrar menú">×</button></div>
+  <div class="dpw-drawer-h"><div class="dpw-logo"><span class="marca" aria-hidden="true">FP</span></div><div><div class="dpw-title">Facturas y Pagos</div><div class="dpw-sub">Proveedores</div></div><button type="button" class="dpw-close" data-dpw="menu-close" aria-label="Cerrar menú">×</button></div>
   <div class="dpw-who" id="dpwWho"></div>
   <div class="dpw-items" id="dpwItems"></div>
   <div class="dpw-drawer-f"><span class="mut">Prototipo</span><button type="button" class="dpw-salir" data-act="salir">Salir</button></div>
@@ -867,7 +867,7 @@ function nuevoPago(provId,marcar){
   const pinta=()=>{
     const pid=$('gProv').value,fs=S.db.facturas.filter(f=>f.provId===pid&&f.estado==='aprobada'&&!porDebito(f)).map(f=>({f,c:calc(f)})).filter(x=>x.c.libre>0.004).sort((a,b)=>a.f.vence.localeCompare(b.f.vence));
     $('gFacs').innerHTML='<div class="tw"><table><thead><tr><th></th><th>Factura</th><th class="hide-sm">Vence</th><th class="num">Disponible</th><th class="num">A pagar</th></tr></thead><tbody>'+
-      fs.map(({f,c})=>{const on=!marcar||marcar.includes(f.id);return '<tr><td><input type="checkbox" class="gChk" data-id="'+f.id+'"'+(on?' checked':'')+' style="width:16px;height:16px;accent-color:#00C389"></td><td class="b">'+esc(f.numero)+(c.vencida?' <span class="chip err">Vencida</span>':'')+'</td><td class="hide-sm">'+fecha(f.vence)+'</td><td class="num">'+money(c.libre)+'</td><td class="num"><input class="in gMonto" data-id="'+f.id+'" data-max="'+c.libre+'" type="number" step="0.01" min="0" value="'+c.libre.toFixed(2)+'" style="width:110px;text-align:right"></td></tr>';}).join('')+
+      fs.map(({f,c})=>{const on=!marcar||marcar.includes(f.id);return '<tr><td><input type="checkbox" class="gChk" data-id="'+f.id+'"'+(on?' checked':'')+' style="width:16px;height:16px;accent-color:#2fb380"></td><td class="b">'+esc(f.numero)+(c.vencida?' <span class="chip err">Vencida</span>':'')+'</td><td class="hide-sm">'+fecha(f.vence)+'</td><td class="num">'+money(c.libre)+'</td><td class="num"><input class="in gMonto" data-id="'+f.id+'" data-max="'+c.libre+'" type="number" step="0.01" min="0" value="'+c.libre.toFixed(2)+'" style="width:110px;text-align:right"></td></tr>';}).join('')+
       '</tbody></table></div>';
     marcar=null;suma();
   };
@@ -1156,7 +1156,7 @@ function vMapa(){
     '<div class="filtros"><select class="sel" data-f="mb"><option value="vence"'+(base==='vence'?' selected':'')+'>Por mes de vencimiento</option><option value="fecha"'+(base==='fecha'?' selected':'')+'>Por mes de la factura</option></select>'+
     '<select class="sel" data-f="mm">'+['6','12'].map(x=>'<option value="'+x+'"'+(n===x?' selected':'')+'>Últimos '+x+' meses y 2 próximos</option>').join('')+'</select>'+
     '<select class="sel" data-f="mt"><option value="">Fijos y variables</option><option value="fijo"'+(S.f.mt==='fijo'?' selected':'')+'>Solo gastos fijos</option><option value="variable"'+(S.f.mt==='variable'?' selected':'')+'>Solo gastos variables</option></select></div>'+
-    '<div class="ley"><span><i style="background:#00C389"></i>Pagadas</span><span><i style="background:#E8003D"></i>Vencidas sin pagar</span><span><i style="background:#f5a20b"></i>Por vencer o pago parcial al día</span><span><i style="background:#8a90a6"></i>Programado: gasto fijo que aún no llega a su día</span></div><div id="lista"></div>';
+    '<div class="ley"><span><i style="background:#2fb380"></i>Pagadas</span><span><i style="background:#e5484d"></i>Vencidas sin pagar</span><span><i style="background:#f5a20b"></i>Por vencer o pago parcial al día</span><span><i style="background:#8a90a6"></i>Programado: gasto fijo que aún no llega a su día</span></div><div id="lista"></div>';
 }
 function mesesMapa(){
   const n=+(S.f.mm||6),[y,m]=hoy().split('-').map(Number),out=[];
