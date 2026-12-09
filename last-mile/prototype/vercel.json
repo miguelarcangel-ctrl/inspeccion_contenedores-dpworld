@@ -1,5 +1,6 @@
 {
   "redirects": [
-    { "source": "/:path*", "has": [{ "type": "host", "value": "dp-bridge.vercel.app" }], "destination": "https://crlruter.vercel.app/:path*", "permanent": true }
+    { "source": "/", "has": [{ "type": "host", "value": "dp-bridge.vercel.app" }], "destination": "https://crlruter.vercel.app/", "permanent": true },
+    { "source": "/:path+", "has": [{ "type": "host", "value": "dp-bridge.vercel.app" }], "destination": "https://crlruter.vercel.app/:path+", "permanent": true }
   ]
 }
