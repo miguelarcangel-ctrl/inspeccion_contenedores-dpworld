@@ -7,12 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F2F3F8;--surf:#fff;--t:#1B1B2F;--t2:rgba(27,27,47,.72);--t3:rgba(27,27,47,.5);--line:rgba(26,16,96,.14);--soft:#E9EBF3;--pri:#1A1060;--ind:#5b5bd6;
-  --ok:#00996b;--ok-bg:#e3f5ee;--warn:#b86e00;--warn-bg:#fbf0dc;--bad:#d10037;--bad-bg:#fbe3ea;--inf:#0070b8;--inf-bg:#e2eef8}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0b28;--surf:#16143d;--t:#fff;--t2:rgba(255,255,255,.72);--t3:rgba(255,255,255,.5);--line:rgba(255,255,255,.12);--soft:#1e1c50;--pri:#c9c6ff;--ind:#8f8df0;
-  --ok:#00C389;--ok-bg:rgba(0,195,137,.12);--warn:#f5a20b;--warn-bg:rgba(245,162,11,.12);--bad:#ff4d7a;--bad-bg:rgba(232,0,61,.14);--inf:#4db8ff;--inf-bg:rgba(0,153,230,.14)}}
-:root[data-theme="dark"]{--bg:#0d0b28;--surf:#16143d;--t:#fff;--t2:rgba(255,255,255,.72);--t3:rgba(255,255,255,.5);--line:rgba(255,255,255,.12);--soft:#1e1c50;--pri:#c9c6ff;--ind:#8f8df0;
-  --ok:#00C389;--ok-bg:rgba(0,195,137,.12);--warn:#f5a20b;--warn-bg:rgba(245,162,11,.12);--bad:#ff4d7a;--bad-bg:rgba(232,0,61,.14);--inf:#4db8ff;--inf-bg:rgba(0,153,230,.14)}
+:root{--bg:#F2F3F8;--surf:#fff;--t:#1B1B2F;--t2:rgba(27,27,47,.72);--t3:rgba(27,27,47,.5);--line:rgba(15,59,69,.14);--soft:#E9EBF3;--pri:#0f3b45;--ind:#67b8ca;
+  --ok:#1f8f63;--ok-bg:#e3f5ee;--warn:#b86e00;--warn-bg:#fbf0dc;--bad:#c93a3f;--bad-bg:#fbe3ea;--inf:#0070b8;--inf-bg:#e2eef8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1519;--surf:#11222a;--t:#fff;--t2:rgba(255,255,255,.72);--t3:rgba(255,255,255,.5);--line:rgba(255,255,255,.12);--soft:#172d36;--pri:#ccf1f9;--ind:#97d8e6;
+  --ok:#2fb380;--ok-bg:rgba(47,179,128,.12);--warn:#f5a20b;--warn-bg:rgba(245,162,11,.12);--bad:#ff4d7a;--bad-bg:rgba(229,72,77,.14);--inf:#4db8ff;--inf-bg:rgba(0,153,230,.14)}}
+:root[data-theme="dark"]{--bg:#0b1519;--surf:#11222a;--t:#fff;--t2:rgba(255,255,255,.72);--t3:rgba(255,255,255,.5);--line:rgba(255,255,255,.12);--soft:#172d36;--pri:#ccf1f9;--ind:#97d8e6;
+  --ok:#2fb380;--ok-bg:rgba(47,179,128,.12);--warn:#f5a20b;--warn-bg:rgba(245,162,11,.12);--bad:#ff4d7a;--bad-bg:rgba(229,72,77,.14);--inf:#4db8ff;--inf-bg:rgba(0,153,230,.14)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--t);font:15px/1.55 Barlow,system-ui,sans-serif}
 .wrap{max-width:1180px;margin:0 auto;padding:0 16px 64px}
@@ -131,8 +131,8 @@ interno y bodega?"}
   X3 -.->|"Hoy manual: Operaciones FF digita"| F3
   L3 -.->|"Brecha: no existe el traspaso"| X4
   L3 --> FIN2(["Devuelto · ciclo operativo cerrado"])
-  classDef gap fill:#fbe3ea,stroke:#d10037,color:#1B1B2F
-  classDef okc fill:#e3f5ee,stroke:#00996b,color:#1B1B2F
+  classDef gap fill:#fbe3ea,stroke:#c93a3f,color:#1B1B2F
+  classDef okc fill:#e3f5ee,stroke:#1f8f63,color:#1B1B2F
   class X4 gap
   class FIN2 okc
 </pre></div>
@@ -165,8 +165,8 @@ flowchart TD
   I1 -.-> V2
   V5 -.->|"Aviso al cliente"| R1
   R2 -. "Acepta · Aviso a Operaciones FF" .-> O1
-  classDef bad fill:#fbe3ea,stroke:#d10037,color:#1B1B2F
-  classDef okc fill:#e3f5ee,stroke:#00996b,color:#1B1B2F
+  classDef bad fill:#fbe3ea,stroke:#c93a3f,color:#1B1B2F
+  classDef okc fill:#e3f5ee,stroke:#1f8f63,color:#1B1B2F
   class FV,FR bad
   class O2 okc
 </pre></div>
@@ -209,9 +209,9 @@ flowchart TD
   K2 -.->|"Define el camino"| E6
   E6 -- "Sí" --> S5
   S5 -.->|"Aviso a transportistas y admin"| L1
-  classDef bad fill:#fbe3ea,stroke:#d10037,color:#1B1B2F
+  classDef bad fill:#fbe3ea,stroke:#c93a3f,color:#1B1B2F
   classDef warn fill:#fbf0dc,stroke:#b86e00,color:#1B1B2F
-  classDef okc fill:#e3f5ee,stroke:#00996b,color:#1B1B2F
+  classDef okc fill:#e3f5ee,stroke:#1f8f63,color:#1B1B2F
   class S2 bad
   class S4 warn
   class EF,S5 okc
@@ -259,9 +259,9 @@ flowchart TD
   M4 -- "Asigna directo" --> FIN
   M4 -- "Reabre a todos" --> P3
   FIN -.->|"Aviso al cliente"| K1(["Cliente ve: transporte asignado"])
-  classDef bad fill:#fbe3ea,stroke:#d10037,color:#1B1B2F
+  classDef bad fill:#fbe3ea,stroke:#c93a3f,color:#1B1B2F
   classDef warn fill:#fbf0dc,stroke:#b86e00,color:#1B1B2F
-  classDef okc fill:#e3f5ee,stroke:#00996b,color:#1B1B2F
+  classDef okc fill:#e3f5ee,stroke:#1f8f63,color:#1B1B2F
   class X2 bad
   class M1 warn
   class FIN,R2 okc
@@ -325,9 +325,9 @@ tras la cita?"}
   B6 -.->|"Listo para salir"| H3 --> H4 --> H5
   H5 --> FIN(["Devuelto"])
   H1 & H3 & H4 -.->|"Aviso"| K1
-  classDef bad fill:#fbe3ea,stroke:#d10037,color:#1B1B2F
+  classDef bad fill:#fbe3ea,stroke:#c93a3f,color:#1B1B2F
   classDef warn fill:#fbf0dc,stroke:#b86e00,color:#1B1B2F
-  classDef okc fill:#e3f5ee,stroke:#00996b,color:#1B1B2F
+  classDef okc fill:#e3f5ee,stroke:#1f8f63,color:#1B1B2F
   class M2,B7 bad
   class B2 warn
   class FIN okc
@@ -387,9 +387,9 @@ flowchart TD
   B3 -.->|"Fuera de la app"| W1
   B5 -.-> T4 --> T5 --> S3
   T5 --> FIN(["Vacío devuelto"])
-  classDef bad fill:#fbe3ea,stroke:#d10037,color:#1B1B2F
+  classDef bad fill:#fbe3ea,stroke:#c93a3f,color:#1B1B2F
   classDef warn fill:#fbf0dc,stroke:#b86e00,color:#1B1B2F
-  classDef okc fill:#e3f5ee,stroke:#00996b,color:#1B1B2F
+  classDef okc fill:#e3f5ee,stroke:#1f8f63,color:#1B1B2F
   class S2,S4 bad
   class A4W warn
   class FIN okc
@@ -433,9 +433,9 @@ flowchart TD
   E5 -.->|"Datos compartidos"| B1
   A5 -.-> B2
   B3 --> FIN(["Viaje trazable sin digitar"])
-  classDef bad fill:#fbe3ea,stroke:#d10037,color:#1B1B2F
+  classDef bad fill:#fbe3ea,stroke:#c93a3f,color:#1B1B2F
   classDef warn fill:#fbf0dc,stroke:#b86e00,color:#1B1B2F
-  classDef okc fill:#e3f5ee,stroke:#00996b,color:#1B1B2F
+  classDef okc fill:#e3f5ee,stroke:#1f8f63,color:#1B1B2F
   class S4,B4 bad
   class S2 warn
   class FIN okc
@@ -576,8 +576,8 @@ flowchart TD
   async function draw(){
     const d=dark();
     mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',flowchart:{curve:'basis',htmlLabels:true,nodeSpacing:28,rankSpacing:40},
-      themeVariables:{fontFamily:'Barlow, sans-serif',fontSize:'14px',primaryColor:d?'#252368':'#ffffff',primaryBorderColor:d?'#8f8df0':'#5b5bd6',primaryTextColor:d?'#ffffff':'#1B1B2F',
-        lineColor:d?'#b9b7f5':'#5b5bd6',clusterBkg:d?'#1e1c50':'#F2F3F8',clusterBorder:d?'rgba(255,255,255,.2)':'rgba(26,16,96,.2)',titleColor:d?'#ffffff':'#1A1060',edgeLabelBackground:d?'#16143d':'#ffffff',tertiaryColor:d?'#16143d':'#ffffff'}});
+      themeVariables:{fontFamily:'Barlow, sans-serif',fontSize:'14px',primaryColor:d?'#1e3a45':'#ffffff',primaryBorderColor:d?'#97d8e6':'#67b8ca',primaryTextColor:d?'#ffffff':'#1B1B2F',
+        lineColor:d?'#bde6ef':'#67b8ca',clusterBkg:d?'#172d36':'#F2F3F8',clusterBorder:d?'rgba(255,255,255,.2)':'rgba(15,59,69,.2)',titleColor:d?'#ffffff':'#0f3b45',edgeLabelBackground:d?'#11222a':'#ffffff',tertiaryColor:d?'#11222a':'#ffffff'}});
     const els=[...document.querySelectorAll('.mermaid')];
     els.forEach((e,i)=>{e.removeAttribute('data-processed');e.textContent=src[i];});
     await mermaid.run({nodes:els});

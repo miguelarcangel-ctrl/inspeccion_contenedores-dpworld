@@ -1,10 +1,10 @@
-// DP World Panamá · service worker común de las apps (skill linea-grafica, kit/pwa).
+// Service worker común de las apps (skill linea-grafica, kit/pwa).
 // Permite instalar la app y abrirla sin conexión. La app se pide primero a la red (siempre la versión publicada);
 // la copia guardada solo se usa sin conexión. Supabase nunca se guarda: los datos van siempre al servidor.
 // Al publicar un cambio grande, sube la versión de CACHE.
-const CACHE = 'dpw-proveedores-v3';
+const CACHE = 'dpw-proveedores-v4';
 const BASE = ['./', './index.html', './manifest.webmanifest', './dpw/dpw-shell.css', './dpw/dpw-shell.js', './dpw/dpw-escenas.js',
-  './dpw/assets/dpworld-logo-fondo-claro.png', './dpw/pwa/icon-192.png', './dpw/pwa/icon-512.png'];
+  './dpw/pwa/icon-192.png', './dpw/pwa/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(BASE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));

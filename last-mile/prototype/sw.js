@@ -8,7 +8,7 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { texto: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'DP Bridge · DP World', {
+  e.waitUntil(self.registration.showNotification(d.titulo || 'DP Bridge', {
     body: d.texto || '', icon: 'icon-192.png', badge: 'badge-96.png',
     tag: d.tag, data: { bk: d.bk || null }
   }));
