@@ -1,7 +1,7 @@
-/* DP Bridge · servidor (fase L14)
+/* Ruter · servidor (fase L14)
    Con este archivo, la app guarda y lee en Supabase (proyecto compartido con Control de Horas, tablas lm_*).
    La clave es la pública (anon): sola no da acceso a ninguna tabla; todo pasa por funciones lm_* con sesión.
-   · dp-bridge.vercel.app            → espacio dp_bridge_demo (prototipo público con datos de ejemplo)
+   · crlruter.vercel.app             → espacio dp_bridge_demo (prototipo público con datos de ejemplo)
    · …?datos=prueba                  → espacio dp_bridge_test (pruebas automáticas)
    · …?local=1 o abrir el archivo    → sin servidor: todo en este equipo, como antes
    Producción (dp_bridge) se enciende cuando estén los usuarios reales. */

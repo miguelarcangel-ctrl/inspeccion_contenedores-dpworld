@@ -17,7 +17,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--t);min-hei
 /* HEADER */
 .hdr{background:#fff;border-bottom:1px solid #e2e2e2;padding:0 14px;display:flex;align-items:center;justify-content:space-between;height:50px;position:sticky;top:0;z-index:90;box-shadow:0 2px 8px rgba(0,0,0,.07)}
 .hdr-l{display:flex;align-items:center;gap:10px}
-.hdr-logo{flex-shrink:0}.hdr-logo img{height:34px;display:block}
+.hdr-logo{flex-shrink:0}.hdr-logo img{height:40px;width:auto;display:block}
 .hdr-title{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:800;color:#0f3b45;letter-spacing:.5px;line-height:1}
 .hdr-sub{font-size:9px;color:var(--primary);font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
 
@@ -347,7 +347,7 @@ input[type=file]{display:none}
 .lg-btn:hover{background:#12606b}
 .login-footer{font-size:.65rem;color:#94A3B8;margin-top:16px;letter-spacing:.07em;text-align:center}
 .login-logo{text-align:center;margin-bottom:20px}
-.login-logo img{height:48px;width:auto;margin:0 auto 6px;display:block;object-fit:contain}
+.login-logo img{height:84px;width:auto;margin:0 auto 6px;display:block;object-fit:contain}
 .login-sub{font-family:'Barlow Condensed',sans-serif;font-size:1.1rem;font-weight:800;color:#0f3b45;text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
 .login-ref{font-size:.72rem;color:#64748B;margin-top:4px}
 .login-card{background:#fff;border-radius:16px;padding:28px 24px;width:100%;max-width:360px;box-shadow:0 8px 32px rgba(15,59,69,.14);display:flex;flex-direction:column;animation:lgUp .3s ease}
@@ -1019,7 +1019,7 @@ main.lm-main{padding-block:18px 56px}
   .lm .bit-t td:last-child{grid-column:1/-1}
 }
 
-/* rampas en DP Bridge: consulta; la simulación de demo va plegada */
+/* rampas en Ruter: consulta; la simulación de demo va plegada */
 .lm .rp-sim{border:1px dashed var(--b2);border-radius:var(--r2);padding:8px 12px}
 .lm .rp-sim>summary{cursor:pointer;font:700 12px 'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;color:var(--t3)}
 .lm .rp-sim[open]>summary{margin-bottom:10px}

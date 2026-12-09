@@ -5,7 +5,7 @@ Pruebas de extremo a extremo con Playwright sobre `last-mile/prototype/index.htm
 ```bash
 node last-mile/tests/run_tests.js              # todas
 node last-mile/tests/run_tests.js 03           # solo los grupos cuyo archivo contiene "03"
-DPB_BASE=https://dp-bridge.vercel.app/ node last-mile/tests/run_tests.js   # contra producción
+DPB_BASE=https://crlruter.vercel.app/ node last-mile/tests/run_tests.js   # contra producción
 ```
 
 Si `require('playwright')` no se encuentra, usar `NODE_PATH=/opt/node22/lib/node_modules`.
