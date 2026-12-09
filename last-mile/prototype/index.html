@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DP Bridge</title>
+<title>Ruter</title>
 <link rel="stylesheet" href="dpworld.css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f3b45">
@@ -11,15 +11,15 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="DP Bridge">
+<meta name="apple-mobile-web-app-title" content="Ruter">
 </head>
 <body class="lm">
 <div class="hdr">
   <div class="hdr-l">
     <button type="button" class="hdr-burger" data-act="menu" aria-label="Abrir menú" aria-expanded="false" aria-controls="drawer"><span></span><span></span><span></span></button>
-    <div class="hdr-logo"><span class="marca" aria-hidden="true">DB</span></div>
+    <div class="hdr-logo"><img src="assets/logo-crown.png" alt="Crown Logistic Investment"></div>
     <div>
-      <div class="hdr-title">DP BRIDGE</div>
+      <div class="hdr-title">RUTER</div>
       <div class="hdr-sub" id="hdr-sub">Panamá</div>
     </div>
   </div>
@@ -28,7 +28,7 @@
 <div class="gut"><div class="wrap"><nav class="tabs" role="tablist" aria-label="Secciones" id="roles" hidden></nav></div></div>
 <div class="drawer-ov" id="drawerOv" data-act="menuClose" hidden></div>
 <nav class="drawer" id="drawer" aria-label="Menú principal" aria-hidden="true">
-  <div class="drawer-h"><div class="hdr-logo"><span class="marca" aria-hidden="true">DB</span></div><div><div class="hdr-title">DP BRIDGE</div><div class="hdr-sub">Menú</div></div><button type="button" class="mclose" data-act="menuClose" aria-label="Cerrar menú">×</button></div>
+  <div class="drawer-h"><div class="hdr-logo"><img src="assets/logo-crown.png" alt="Crown Logistic Investment"></div><div><div class="hdr-title">RUTER</div><div class="hdr-sub">Menú</div></div><button type="button" class="mclose" data-act="menuClose" aria-label="Cerrar menú">×</button></div>
   <div class="drawer-who" id="drawerWho"></div>
   <div class="drawer-items" id="drawerItems"></div>
   <div class="drawer-items drawer-extra"><span class="drawer-lbl">Ayuda</span><button type="button" class="drawer-item" data-act="notif" id="drawerNotif"></button><button type="button" class="drawer-item" data-act="tutorial" id="drawerTut"><span>Ver tutorial</span></button></div>
@@ -43,7 +43,7 @@
 <div id="vlogin" hidden>
   <button type="button" class="lg-install hdr-install" data-act="install" hidden><span>Instalar app</span></button>
   <div class="lg-map" aria-hidden="true"><svg id="lgMap"></svg></div>
-  <div class="lg-hero"><div class="lg-kick">DP Bridge</div><h1 class="lg-h1"><span>Conectamos</span> <span>cada entrega</span> <em>contigo.</em></h1><p class="lg-lead">Del patio a la rampa y al puerto: cada contenedor, en vivo.</p></div>
+  <div class="lg-hero"><div class="lg-kick">Ruter</div><h1 class="lg-h1"><span>Conectamos</span> <span>cada entrega</span> <em>contigo.</em></h1><p class="lg-lead">Del patio a la rampa y al puerto: cada contenedor, en vivo.</p></div>
   <svg class="lg-scene" viewBox="0 0 1400 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <rect y="118" width="1400" height="32" fill="#0b1a1f"/><rect y="117" width="1400" height="2" fill="#2fb380" opacity=".6"/>
     <path d="M0 134h1400" stroke="rgba(255,255,255,.18)" stroke-dasharray="18 14"/>
@@ -58,8 +58,8 @@
   </svg>
   <div class="login-card">
     <div class="login-logo">
-      <span class="marca marca-lg" aria-hidden="true">DB</span>
-      <div class="login-sub">DP Bridge</div>
+      <img src="assets/logo-crown.png" alt="Crown Logistic Investment">
+      <div class="login-sub">Ruter</div>
       <div class="login-ref">Prototipo · DAL Colón Logistics Park · Panamá</div>
     </div>
     <div class="lg-err" id="lg-err">Usuario o contraseña incorrectos</div>
@@ -334,7 +334,7 @@ const FILES_L=(()=>{let db=null;
   const tx=(modo,fn)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction('f',modo),q=fn(t.objectStore('f'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);}));
   return {put:(k,v)=>tx('readwrite',st=>st.put(v,k)),get:k=>tx('readonly',st=>st.get(k)),clear:()=>tx('readwrite',st=>st.clear())};})();
 // Con servidor, cada archivo se guarda también en Storage y, si no está en este equipo, se baja de ahí
-const FILES={put:(k,v)=>FILES_L.put(k,v).catch(e=>{if(!SRV.on)throw e;}).then(r=>{if(SRV.on&&SRV.tok&&!/^arch\//.test(k))SRV.subir(k,v).catch(e=>console.warn('DP Bridge · archivo',k,e&&e.message));return r;}),
+const FILES={put:(k,v)=>FILES_L.put(k,v).catch(e=>{if(!SRV.on)throw e;}).then(r=>{if(SRV.on&&SRV.tok&&!/^arch\//.test(k))SRV.subir(k,v).catch(e=>console.warn('Ruter · archivo',k,e&&e.message));return r;}),
   get:k=>FILES_L.get(k).catch(()=>null).then(x=>x||(SRV.on&&!/^arch\//.test(k)?SRV.bajar(k).catch(()=>null):x)),clear:()=>FILES_L.clear()};
 const MAX_MB=10;
 const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name);
@@ -352,7 +352,7 @@ function samplePdf(lines){
 }
 async function downloadDoc(key,name,ref){
   let blob=null;try{blob=await FILES.get(key);}catch(e){}
-  if(!blob){blob=samplePdf(['DP World · DP Bridge','Documento de ejemplo: '+name,'Booking: '+ref,'Generado por el prototipo: el archivo original no se subió en esta demo.']);name=name.replace(/\.[^.]+$/,'')+'_ejemplo.pdf';}
+  if(!blob){blob=samplePdf(['Ruter','Documento de ejemplo: '+name,'Booking: '+ref,'Generado por el prototipo: el archivo original no se subió en esta demo.']);name=name.replace(/\.[^.]+$/,'')+'_ejemplo.pdf';}
   bajar(blob,name);
 }
 
@@ -575,7 +575,7 @@ const SRV=(()=>{
           const res=await rpc('lm_guardar',{p_token:tok,p_key:C.key,p_cambios:d.c});
           d.hechos.forEach(([t,id])=>{if(S[t][id]===undefined)delete SN[t][id];else SN[t][id]=S[t][id];});lg.forEach(x=>{x.id='env';});
           if(res&&res.avisos&&res.avisos.length)fn({accion:'avisos',ids:res.avisos}).catch(()=>{});
-          if(res&&res.ignorados&&res.ignorados.length){console.warn('DP Bridge · el servidor no aceptó',res.ignorados);recarga=true;}
+          if(res&&res.ignorados&&res.ignorados.length){console.warn('Ruter · el servidor no aceptó',res.ignorados);recarga=true;}
         }}
       const full=!SN||(recarga&&Date.now()>recargaEn);if(full){recarga=false;recargaEn=Date.now()+60000;}
       const R=await rpc('lm_cambios',{p_token:tok,p_key:C.key,p_desde:full?0:desde});
@@ -1349,7 +1349,7 @@ function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise(
 const fx=t=>t?new Date(t).toLocaleString('sv-SE',{timeZone:'America/Panama',hour12:false}).slice(0,16):'';
 function rpSheets(){
   const D=indDatos(rango()),rows=D.rows,per=perTxt(),yn=m=>m&&m.ev?(m.ok?'Sí':'No'):'—',r1=v=>v===null||v===undefined?'':Math.round(v*10)/10;
-  const res=[['DP World · DP Bridge · Indicadores'],['Período',per,'Generado',fx(Date.now())],[],['Indicador','Valor','Medidos','Cumplen','Meta','Estado','Definición']];
+  const res=[['Ruter · Indicadores'],['Período',per,'Generado',fx(Date.now())],[],['Indicador','Valor','Medidos','Cumplen','Meta','Estado','Definición']];
   ['carga','asg','doc','ret','ent','lis','cal','prf'].forEach(k=>{const v=D[k];res.push([IND[k].t,v.v,v.d,v.n,IND[k].meta,NIVEL[nivel(v.v,IND[k].meta)][2],IND[k].d]);});
   res.push([IND.bod.t,r1(D.bod.v),D.bod.d,'','','','Horas · '+IND.bod.d],[IND.plz.t,D.plzN,'','',0,D.plzN?'Revisar':'Cumple',IND.plz.d],[IND.cost.t,D.alm+D.rtn,'','',0,D.alm+D.rtn?'Revisar':'Cumple','Días · '+IND.cost.d],[IND.inc.t,D.inc.v,rows.length,D.inc.n,'','',IND.inc.d]);
   const k0=ui.rpMes||0,M=indDatos(mesR(k0));
@@ -1770,13 +1770,13 @@ function avCentro(){
   return '<div class="nt av"><div class="nt-h"><span class="flbl">Avisos recibidos · '+(n?n+' sin leer':'todos leídos')+'</span>'+(n?'<button type="button" class="link" data-act="avLeer">Marcar todas como leídas</button>':'')+'</div>'+
     (L.length?L.slice(0,20).map((a,i)=>'<button type="button" class="av-i'+(a.r?'':' new')+'" data-act="avAbrir" data-i="'+i+'"><b>'+esc(a.t)+'</b><span>'+esc(a.x)+'</span><small>'+fCorto(a.at)+' · '+hm(a.at)+'</small></button>').join(''):'<p class="muted av-none">Todavía no tienes avisos.</p>')+'</div>';
 }
-const iosSteps=fin=>'<ol class="ntf-steps"><li>Abre esta página en <b>Safari</b>.</li><li>Toca <b>Compartir</b> (cuadro con flecha hacia arriba).</li><li>Elige <b>Agregar a pantalla de inicio</b> y luego <b>Agregar</b>.</li><li>Abre <b>DP Bridge</b> desde el ícono nuevo'+(fin?' y '+fin:'')+'.</li></ol>';
+const iosSteps=fin=>'<ol class="ntf-steps"><li>Abre esta página en <b>Safari</b>.</li><li>Toca <b>Compartir</b> (cuadro con flecha hacia arriba).</li><li>Elige <b>Agregar a pantalla de inicio</b> y luego <b>Agregar</b>.</li><li>Abre <b>Ruter</b> desde el ícono nuevo'+(fin?' y '+fin:'')+'.</li></ol>';
 /* botón Instalar: usa el aviso nativo del navegador cuando existe; si no, muestra los pasos */
 function installApp(){
-  if(installEv){installEv.prompt();installEv.userChoice.then(c=>{installEv=null;if(c.outcome==='accepted')toast('DP Bridge se está instalando.');installBtns();});return;}
-  const body=isIOS()?'<p style="margin:0">Así queda DP Bridge en tu pantalla de inicio, a pantalla completa y con notificaciones:</p>'+iosSteps(''):
-    '<p style="margin:0">Este navegador no ofreció la instalación automática. Puedes hacerlo desde su menú:</p><ul class="ntf-steps"><li><b>Chrome o Edge en PC:</b> ícono de instalar en la barra de dirección, o menú ⋮ → <b>Instalar DP Bridge</b>.</li><li><b>Android:</b> menú ⋮ → <b>Instalar app</b> o <b>Agregar a pantalla de inicio</b>.</li><li><b>Safari en Mac:</b> Archivo → <b>Agregar al Dock</b>.</li></ul>';
-  openModal('<div class="sh-h"><div><span class="flbl">Este dispositivo</span><h3 class="mtitle">Instalar DP Bridge</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div><div class="sh-b form">'+body+'</div><div class="sh-f"><button class="btn-p btn-navy inl" data-act="close">Entendido</button></div>',true);
+  if(installEv){installEv.prompt();installEv.userChoice.then(c=>{installEv=null;if(c.outcome==='accepted')toast('Ruter se está instalando.');installBtns();});return;}
+  const body=isIOS()?'<p style="margin:0">Así queda Ruter en tu pantalla de inicio, a pantalla completa y con notificaciones:</p>'+iosSteps(''):
+    '<p style="margin:0">Este navegador no ofreció la instalación automática. Puedes hacerlo desde su menú:</p><ul class="ntf-steps"><li><b>Chrome o Edge en PC:</b> ícono de instalar en la barra de dirección, o menú ⋮ → <b>Instalar Ruter</b>.</li><li><b>Android:</b> menú ⋮ → <b>Instalar app</b> o <b>Agregar a pantalla de inicio</b>.</li><li><b>Safari en Mac:</b> Archivo → <b>Agregar al Dock</b>.</li></ul>';
+  openModal('<div class="sh-h"><div><span class="flbl">Este dispositivo</span><h3 class="mtitle">Instalar Ruter</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div><div class="sh-b form">'+body+'</div><div class="sh-f"><button class="btn-p btn-navy inl" data-act="close">Entendido</button></div>',true);
 }
 // se oculta cuando ya se abre como app instalada
 const installBtns=()=>document.querySelectorAll('.hdr-install').forEach(b=>b.hidden=standalone());
@@ -1901,7 +1901,7 @@ function usoPanel(){
    '<div class="abox inf"><div>En este prototipo los datos viven en el dispositivo, así que la adopción cuenta lo que se hizo aquí. En la versión con servidor se mide para todos los usuarios y equipos.</div></div></div>';
 }
 async function usoXlsx(){
-  const U=usoDatos(),name='DPBridge_Uso_'+U.dias+'_dias_'+usoDia();
+  const U=usoDatos(),name='Ruter_Uso_'+U.dias+'_dias_'+usoDia();
   try{const X=await loadXLSX(),wb=X.utils.book_new(),add=(n,r)=>X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(r),n);
     add('Espacio',[['Bloque','Bytes','%']].concat(U.bloques.map(x=>[USO_BLOQ[x.k]||x.k,x.b,Math.round(x.b/U.total*100)]),[['TOTAL',U.total,100]]));
     add('Crecimiento',[['Día','Bytes (máx.)','Guardados']].concat(U.serie.map(x=>[x.dia,x.b,x.g])));
@@ -2451,7 +2451,7 @@ function waRef(){
 }
 function waMenu(open){
   const m=document.getElementById('waMenu'),b=document.querySelector('.wa-btn');
-  if(open){const hola='Hola, soy '+waYo()+' desde DP Bridge.',ref=waRef();
+  if(open){const hola='Hola, soy '+waYo()+' desde Ruter.',ref=waRef();
     // celular: abre la app de WhatsApp directo (wa.me en el navegador puede caer en WhatsApp Web sin sesión)
     // PC: elegir app de escritorio o WhatsApp Web
     const movil=isIOS()||/Android/i.test(navigator.userAgent);
@@ -2479,7 +2479,7 @@ const TV=()=>document.querySelector('#view .vhead')||document.querySelector('#vi
 function tutPasos(){
   const r=ui.role,P=[],x=persona(ui.user),nom=((x&&x.o.n)||'').split(' ')[0],has=k=>secsDe(r).some(y=>y[0]===k);
   const sec=(k,t,d,sel)=>{if(has(k))P.push({sec:k,sel:sel||TV,t:t,d:d});};
-  P.push({t:'Bienvenido'+(nom?', '+nom:''),d:'Te mostramos en pocas tarjetas qué es cada parte de DP Bridge para tu perfil. Puedes saltarlo y volver a verlo cuando quieras desde el menú, en «Ver tutorial».'});
+  P.push({t:'Bienvenido'+(nom?', '+nom:''),d:'Te mostramos en pocas tarjetas qué es cada parte de Ruter para tu perfil. Puedes saltarlo y volver a verlo cuando quieras desde el menú, en «Ver tutorial».'});
   if(r==='chofer'){
     P.push({sec:'main',sel:()=>document.querySelector('#view .ch-card')||document.querySelector('#view .ch-h1'),t:'Mis viajes',d:'Tus contenedores del día con su color: verde a tiempo, ámbar en riesgo y rojo vencido. Toca uno y marca solo el botón verde del paso que sigue; si algo pasa, «Tengo un inconveniente».'});
   }else if(r==='bodegaop'){
@@ -3245,7 +3245,7 @@ document.addEventListener('click',e=>{
    case 'tutSaltar':tutFin();break;
    case 'pushOn':pushActivate();break;
    case 'pushOff':{const s=pushSubs();delete s[ui.user];pushSet(s);renderRoles();notifSheet();toast('Notificaciones desactivadas para '+uName(ui.user)+'.');break;}
-   case 'pushTest':swReg.showNotification('Prueba de DP Bridge',{body:'Así te llegarán los avisos.\nPara: '+uName(ui.user),icon:'icon-192.png',badge:'badge-96.png',tag:uid('n')}).catch(()=>{});toast('Aviso de prueba enviado.');break;
+   case 'pushTest':swReg.showNotification('Prueba de Ruter',{body:'Así te llegarán los avisos.\nPara: '+uName(ui.user),icon:'icon-192.png',badge:'badge-96.png',tag:uid('n')}).catch(()=>{});toast('Aviso de prueba enviado.');break;
    case 'install':installApp();break;
    case 'themeToggle':ui.theme=theme()==='light'?'dark':'light';save();render();break;
    case 'sec':closeModal();if(document.getElementById('drawer').classList.contains('open'))menu(false);ui.sec=t.dataset.k;ui.semF='';save();render();window.scrollTo(0,0);break;

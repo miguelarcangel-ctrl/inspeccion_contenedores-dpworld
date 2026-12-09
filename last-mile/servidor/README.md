@@ -50,7 +50,7 @@ Cuando terminen las pruebas y las demostraciones, se borra todo el espacio `dp_b
 ## Espacios de datos (`key`)
 | key | Uso |
 |---|---|
-| `dp_bridge_demo` | dp-bridge.vercel.app (prototipo público). Se siembra solo con los datos de ejemplo la primera vez; admin puede reiniciarlo. |
+| `dp_bridge_demo` | crlruter.vercel.app (prototipo público; dp-bridge.vercel.app redirige aquí). Se siembra solo con los datos de ejemplo la primera vez; admin puede reiniciarlo. |
 | `dp_bridge_test` | Pruebas automáticas (`?datos=prueba`, suite 25). |
 | `dp_bridge` | Producción. No se siembra ni se reinicia desde la app; se enciende con los usuarios reales. |
 

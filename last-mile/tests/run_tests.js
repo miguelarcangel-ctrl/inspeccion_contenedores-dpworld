@@ -1,5 +1,5 @@
 /* Corre todas las pruebas: node last-mile/tests/run_tests.js [filtro]
-   DPB_BASE=https://dp-bridge.vercel.app/ para probar contra producción. */
+   DPB_BASE=https://crlruter.vercel.app/ para probar contra producción. */
 const fs=require('fs'),path=require('path'),L=require('./lib');
 (async()=>{
   const filtro=process.argv[2]||'';

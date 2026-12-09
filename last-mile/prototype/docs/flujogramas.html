@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DP Bridge Flujogramas</title>
+<title>Ruter Flujogramas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -61,11 +61,11 @@ ul.c{margin:6px 0;padding-left:18px}ul.c li{margin:3px 0}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><b>DP Bridge</b><span>Flujogramas, convergencias y brechas · versión 1 · 1 nov 2026</span><button type="button" id="thm">Tema</button></div></header>
+<header class="top"><div class="wrap"><b>Ruter</b><span>Flujogramas, convergencias y brechas · versión 1 · 1 nov 2026</span><button type="button" id="thm">Tema</button></div></header>
 <main class="wrap">
 
 <h1>Flujogramas y análisis del proceso</h1>
-<p class="lead">Mapa completo de lo que hace hoy el prototipo DP Bridge (Freight forwarding, Bookings Last Mile, bodega con Control de Rampas, flota con NFC): quién hace cada paso, dónde se cruzan los roles, qué condiciones deciden el camino, qué le falta para operar a nivel regional y qué conviene optimizar. Cada flujograma está dibujado en carriles por rol.</p>
+<p class="lead">Mapa completo de lo que hace hoy el prototipo Ruter (Freight forwarding, Bookings Last Mile, bodega con Control de Rampas, flota con NFC): quién hace cada paso, dónde se cruzan los roles, qué condiciones deciden el camino, qué le falta para operar a nivel regional y qué conviene optimizar. Cada flujograma está dibujado en carriles por rol.</p>
 <div class="legend"><span><i></i>Paso dentro del mismo rol</span><span><i class="d"></i>Traspaso entre roles o sistemas (punto de convergencia)</span><span><i class="r"></i>Camino de excepción</span><span><em style="background:var(--bad-bg);border:1px solid var(--bad)"></em>Alerta</span><span><em style="background:var(--warn-bg);border:1px solid var(--warn)"></em>En riesgo</span><span><em style="background:var(--ok-bg);border:1px solid var(--ok)"></em>Cierre correcto</span></div>
 <nav class="toc">
 <a href="#resumen">Resumen</a><a href="#mapa">1 · Mapa general</a><a href="#cotiz">2 · Cotización</a><a href="#emb">3 · Embarque</a><a href="#cobertura">4 · Cobertura del booking</a><a href="#expo">5 · Exportación</a><a href="#impo">6 · Importación</a><a href="#flota">7 · Flota y NFC</a><a href="#conv">8 · Convergencias</a><a href="#reglas">9 · Condiciones</a><a href="#ux">10 · Experiencia por rol</a><a href="#brechas">11 · Brechas</a><a href="#regional">12 · Regional</a><a href="#opt">13 · Optimizaciones</a><a href="#kpi">14 · Indicadores</a>
@@ -191,7 +191,7 @@ flowchart TD
     E6 -- "No" --> E7["Registra hitos finales: Liberado, Retirado"]
     E7 --> EF(["Completado"])
   end
-  subgraph SIS["DP Bridge · automático"]
+  subgraph SIS["Ruter · automático"]
     S1{"¿ETA +12 h?"} -- "Sí" --> S2["Alerta: Retraso +n días"]
     S3{"¿48 h sin hito?"} -- "Sí" --> S4["En riesgo: sin hito"]
     S5["Crea booking de importación con contenedores, BL y ventanas"]
@@ -276,7 +276,7 @@ flowchart TD
 </tbody></table></div>
 
 <h2 id="expo">5 · Ejecución de exportación</h2>
-<p class="lead">Retiro del vacío, carga en bodega y entrega lleno en el puerto. La cola de rampas es la convergencia con Control de Rampas: bodega ejecuta allá y DP Bridge solo consulta.</p>
+<p class="lead">Retiro del vacío, carga en bodega y entrega lleno en el puerto. La cola de rampas es la convergencia con Control de Rampas: bodega ejecuta allá y Ruter solo consulta.</p>
 <div class="dg wide"><pre class="mermaid">
 flowchart TD
   subgraph TRA["Empresa transportista"]
@@ -369,7 +369,7 @@ flowchart TD
     K1["Ve liberación, retiro, descarga y devolución"]
     K2["Recibe aviso de novedad"]
   end
-  subgraph SIS["DP Bridge · automático"]
+  subgraph SIS["Ruter · automático"]
     S1{"¿Pasó el día libre?"} -- "Sí" --> S2["Alerta: demora en puerto"]
     S3{"¿Devolución vencida?"} -- "Sí" --> S4["Alerta: detención del contenedor"]
   end
@@ -416,7 +416,7 @@ flowchart TD
     A4{"¿Falta grave?"}
     A5["Da de baja al chofer: su NFC queda inactivo"]
   end
-  subgraph SIS["DP Bridge · automático"]
+  subgraph SIS["Ruter · automático"]
     S1{"¿Vence en 30 días?"} -- "Sí" --> S2["En riesgo"]
     S3{"¿Vencido?"} -- "Sí" --> S4["Alerta: no asignable a viajes"]
   end
@@ -564,7 +564,7 @@ flowchart TD
 <tr><td>Cierre</td><td>Días de devuelto a facturado</td><td>Devuelto → factura emitida</td><td><span class="p bad">No · falta el traspaso</span></td></tr>
 </tbody></table></div>
 
-<p class="foot">Basado en el prototipo publicado en dp-bridge.vercel.app y en las maquetas de Cola de trabajo y Flota con NFC. Los valores de la sección 9 son los que tiene configurados hoy el prototipo.</p>
+<p class="foot">Basado en el prototipo publicado en crlruter.vercel.app y en las maquetas de Cola de trabajo y Flota con NFC. Los valores de la sección 9 son los que tiene configurados hoy el prototipo.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
 <script>

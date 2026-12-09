@@ -1,6 +1,6 @@
 {
-  "name": "DP Bridge",
-  "short_name": "DP Bridge",
+  "name": "Ruter",
+  "short_name": "Ruter",
   "description": "Cotización, embarques y transporte de contenedores en Panamá",
   "lang": "es",
   "start_url": "./",
