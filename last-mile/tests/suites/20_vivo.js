@@ -33,7 +33,7 @@ module.exports={nombre:'Tablero en vivo',async run({browser,ok,L}){
   await L.act(p,'semF',{v:'ok'});ok(await p.evaluate(()=>[...document.querySelectorAll('.kb-card')].every(x=>x.classList.contains('ok'))),'las cajas filtran por semáforo');
   await L.act(p,'semF',{v:'ok'});
   // la tarjeta abre el detalle del booking
-  await L.act(p,'detail',{id:bid});ok(/Tramos y bodega/.test(await L.texto(p)),'la tarjeta abre el detalle con los tramos');
+  await L.act(p,'detail',{id:bid});ok(/tramos y bodega/i.test(await L.texto(p)),'la tarjeta abre el detalle con los tramos');
   await L.act(p,'close');await L.salir(p);await L.login(p,'admin');await L.sec(p,'vivo');ok(await L.cuantos(p,'.kb-col')===6,'DP World también ve el tablero en vivo');
   ok(!p.errs.length,'sin errores JS '+p.errs.join(' | '));await p.context().close();
 }};
