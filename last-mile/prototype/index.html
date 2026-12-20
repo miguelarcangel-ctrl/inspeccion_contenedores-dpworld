@@ -690,7 +690,7 @@ function aduanaHtml(b){
 function windows(b){
   if(isImpo(b))return '<div class="win"><div><span class="flbl">Retiro lleno · puerto</span><span class="t">'+fmt(b.pickFrom)+' → '+fmt(b.pickTo)+'</span><span class="loc">'+esc(b.pickLoc)+' · almacenaje libre hasta '+fmt(b.pickTo)+'</span></div>'+
     '<div><span class="flbl">Devolución de vacío</span><span class="t">'+fmt(b.delFrom)+' → '+fmt(b.delTo)+'</span><span class="loc">'+esc(b.delLoc)+' · retención libre hasta '+fmt(b.delTo)+'</span></div></div>'+plazosHtml(b)+aduanaHtml(b);
-  return '<div class="win"><div><span class="flbl">Retiro de vacío</span><span class="t">'+fmt(b.pickFrom)+' → '+fmt(b.pickTo)+'</span><span class="loc">'+esc(b.pickLoc)+'</span></div>'+
+  return '<div class="win"><div><span class="flbl">Retiro de vacío</span><span class="t">'+fmt(b.pickFrom)+' → '+fmt(retHasta(b))+'</span><span class="loc">'+esc(b.pickLoc)+'</span></div>'+
     '<div><span class="flbl">Entrega lleno</span><span class="t">'+fmt(b.delFrom)+' → '+fmt(b.delTo)+'</span><span class="loc">'+esc(b.delLoc)+'</span></div></div>'+plazosHtml(b)+aduanaHtml(b);
 }
 function idRow(b,extra){return '<div class="bk-id"><span class="bk-ref">'+esc(b.ref)+'</span>'+tipoTag(b)+'<span class="tag size">'+b.qty+' × '+esc(b.size)+'</span><span class="tag">'+esc(b.naviera)+'</span>'+(extra||'')+'</div>';}
@@ -962,7 +962,7 @@ function vAdmin(){
   (exp.length?'<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Alertas · vencieron sin cubrir</h2><span class="psect-cnt">'+exp.length+'</span></div>'+bkRows('aex',exp,aExpCard,b=>'<span class="cli-badge off">Vencido</span>',()=>true)+'</div>':'')+
   '<div class="panel"><h2 class="psect-title">Coordinación · no-show y reapertura</h2><div class="fgrid">'+[['noShowH','No-show: horas después de la cita',1,24],['reopenMin','Minutos para confirmar al republicar',10,60]].map(x=>'<label class="f"><span class="flbl">'+x[1]+'</span><input class="fin" type="number" data-act="autoSet" data-k="'+x[0]+'" min="'+x[2]+'" max="'+x[3]+'" value="'+A[x[0]]+'"></label>').join('')+'</div>'+
    '<p class="muted" style="margin:0;font-size:13px">Cada confirmación del transportista queda asignada de inmediato, sin aprobación. Coordinación reasigna, marca no-show y reabre cuando haga falta.</p></div>'+
-  '<div class="panel"><h2 class="psect-title">Plazos y alertas</h2><div class="fgrid">'+[['avisoH','Aviso al responsable · horas antes',1,72],['riesgoH','En riesgo · horas antes',1,24],['margenCarga','Exportación · carga lista horas antes del cierre de entrega',1,48],['margenDesc','Importación · descarga lista horas antes del fin de retención',1,96]].map(x=>'<label class="f"><span class="flbl">'+x[1]+'</span><input class="fin" type="number" data-act="autoSet" data-k="'+x[0]+'" min="'+x[2]+'" max="'+x[3]+'" value="'+plz(x[0])+'"></label>').join('')+'</div>'+
+  '<div class="panel"><h2 class="psect-title">Plazos y alertas</h2><div class="fgrid">'+[['avisoH','Aviso al responsable · horas antes',1,72],['riesgoH','En riesgo · horas antes',1,24],['margenCarga','Exportación · carga lista horas antes de la entrega del lleno (mínimo 12)',12,72],['margenDesc','Importación · descarga lista horas antes del fin de retención',1,96]].map(x=>'<label class="f"><span class="flbl">'+x[1]+'</span><input class="fin" type="number" data-act="autoSet" data-k="'+x[0]+'" min="'+x[2]+'" max="'+x[3]+'" value="'+plz(x[0])+'"></label>').join('')+'</div>'+
    '<p class="muted" style="margin:0;font-size:13px">Exportación manda con la ventana de retiro de vacío y la de entrega del lleno; importación, con el almacenaje libre en puerto y la retención libre del contenedor. Aviso y en riesgo al responsable y a coordinación; vencido, también a DP World y al cliente.</p></div>'+
   '<div class="grid2"><div class="panel"><h2 class="psect-title">Publicación de nuevos bookings</h2><div class="row"><div class="htabs" role="group" aria-label="Modo"><button class="htab'+(s.mode==='directo'?' active':'')+'" data-act="mode" data-v="directo" aria-pressed="'+(s.mode==='directo')+'">Directo a preferido</button><button class="htab'+(s.mode==='abierto'?' active':'')+'" data-act="mode" data-v="abierto" aria-pressed="'+(s.mode==='abierto')+'">Abierto · primero que confirma</button></div></div>'+
    '<label class="f"><span class="flbl">Proveedor preferido</span><select class="fin" data-act="pref" id="prefSel">'+ACT().map(c=>'<option value="'+c.id+'"'+(c.id===s.preferred?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label>'+
@@ -1089,13 +1089,13 @@ function agendaForm(bid,at0){
   const b=B(bid),me=ui.carrier,mine=b.containers.filter(c=>c.carrierId===me&&c.status==='asignado');
   const sin=mine.filter(c=>!c.cita),grp=at0?mine.filter(c=>c.cita&&c.cita.at===+at0):[];
   const citas={};mine.forEach(c=>{if(c.cita)citas[c.cita.at]=(citas[c.cita.at]||0)+1;});
-  const def=at0?+at0:Math.min(b.pickTo-HOUR,Math.max(b.pickFrom,Math.ceil(Date.now()/HOUR)*HOUR));
+  const def=at0?+at0:Math.min(retHasta(b)-HOUR,Math.max(b.pickFrom,Math.ceil(Date.now()/HOUR)*HOUR));
   const edit=grp.length>0;
   openModal('<div class="sh-h"><div><span class="flbl">'+esc(b.ref)+' · '+b.qty+' × '+esc(b.size)+'</span><h3 class="mtitle">'+(edit?'Reprogramar retiro':'Agendar retiro')+'</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>'+
-   '<div class="sh-b form"><div class="abox inf">Ventana de retiro: <b>'+fmt(b.pickFrom)+' → '+fmt(b.pickTo)+'</b> · '+esc(b.pickLoc)+'</div>'+
+   '<div class="sh-b form"><div class="abox inf">Ventana de retiro: <b>'+fmt(b.pickFrom)+' → '+fmt(retHasta(b))+'</b> · '+esc(b.pickLoc)+'</div>'+
    (Object.keys(citas).length?'<div><span class="flbl">Citas agendadas</span><div class="chips">'+Object.keys(citas).sort().map(t=>'<button type="button" class="chip" data-act="agenda" data-id="'+b.id+'" data-at="'+t+'">'+fmt(+t)+' · '+citas[t]+' cont.</button>').join('')+'</div></div>':'')+
    (edit||sin.length?'<div class="fgrid">'+(edit?'':'<label class="f"><span class="flbl">Contenedores (sin hora: '+sin.length+')</span><input class="fin" type="number" id="ag-n" min="1" max="'+sin.length+'" value="'+sin.length+'"></label>')+
-     '<label class="f"><span class="flbl">Hora de retiro (Panamá)</span><input class="fin" type="datetime-local" id="ag-t" step="900" min="'+toPa(b.pickFrom)+'" max="'+toPa(b.pickTo)+'" value="'+toPa(def)+'"></label></div>'+
+     '<label class="f"><span class="flbl">Hora de retiro (Panamá)</span><input class="fin" type="datetime-local" id="ag-t" step="900" min="'+toPa(b.pickFrom)+'" max="'+toPa(retHasta(b))+'" value="'+toPa(def)+'"></label></div>'+
      (edit?'<div class="abox warn">Si cambias la hora, los turnos de rampa de estos '+grp.length+' contenedores se liberan para que bodega los reasigne.</div>':'')
     :'<div class="abox suc">Todos tus contenedores de este booking ya tienen hora de retiro. Toca una cita para reprogramarla.</div>')+
    '<div class="err" id="ag-err"></div></div><div class="sh-f"><button class="btn-p btn-navy inl" data-act="close">Cerrar</button>'+
@@ -1104,7 +1104,7 @@ function agendaForm(bid,at0){
 }
 function citaSave(bid,at0){
   const b=B(bid),me=ui.carrier,err=document.getElementById('ag-err'),t=fromPa(document.getElementById('ag-t').value);
-  if(!(t>=b.pickFrom&&t<=b.pickTo)){err.textContent='La hora debe estar dentro de la ventana de retiro ('+fmt(b.pickFrom)+' → '+fmt(b.pickTo)+').';return;}
+  if(!(t>=b.pickFrom&&t<=retHasta(b))){err.textContent='La hora debe estar dentro de la ventana de retiro ('+fmt(b.pickFrom)+' → '+fmt(retHasta(b))+').';return;}
   const mine=b.containers.filter(c=>c.carrierId===me&&c.status==='asignado');
   let cs;
   if(at0){cs=mine.filter(c=>c.cita&&c.cita.at===+at0);}
@@ -1196,7 +1196,7 @@ function rpRows(r){
     const dias=(lim,hecho,pend)=>hecho?Math.max(0,Math.ceil((hecho-lim)/DAY)):pend&&now>lim?Math.ceil((now-lim)/DAY):0;
     const hist=(c.bod||{}).hist||[],esp={};hist.forEach((h,k)=>{const x=(BOD_E[tk(b)]||[]).find(y=>y[0]===h.e);if(!x||!x[2])return;const z=(hist[k+1]||{}).at||(lugar(b,c)==='bodega'?now:h.at);esp[x[1]]=(esp[x[1]]||0)+Math.max(0,z-h.at);});
     out.push({b:b,c:c,t:t,ret_at:ret,fin:fin,
-      ret:{ev:!!(ret||now>b.pickTo),ok:!!(ret&&ret<=b.pickTo)},
+      ret:{ev:!!(ret||now>retHasta(b)),ok:!!(ret&&ret<=retHasta(b))},
       ent:{ev:!!(fin||now>b.delTo),ok:!!(fin&&fin<=b.delTo)},
       prf:{ev:imp?c.status==='devuelto':i>=IDX.entregado,ok:req.every(x=>types.indexOf(x)>=0),n:req.filter(x=>types.indexOf(x)>=0).length},
       asg1:{ev:!!(t1.asg&&pub&&t1.asg>=pub),ok:!!(t1.asg&&pub&&t1.asg-pub<=30*MIN),min:t1.asg&&pub?(t1.asg-pub)/MIN:null},
@@ -1213,7 +1213,7 @@ function kpi(rows,k){const L=[].concat(k).flatMap(q=>rows.map(x=>x[q])).filter(m
 function bkInd(r){
   // por booking: cargado a tiempo (desde el correo) y documentos a tiempo; plazos vencidos por responsable
   const now=Date.now();return bksEn(r).map(b=>{const imp=isImpo(b),mail=(b.carga||{}).mailAt,cargado=b.createdAt||b.publishedAt;
-    const ats=docL(b).map(x=>docRec(b,x[0])),comp=ats.every(Boolean),cuando=comp?Math.max(...ats.map(v=>docAt(v)||cargado||0)):null,lim=imp?b.pickTo:b.delFrom;
+    const ats=docL(b).map(x=>docRec(b,x[0])),comp=ats.every(Boolean),cuando=comp?Math.max(...ats.map(v=>docAt(v)||cargado||0)):null,lim=b.pickTo;
     return {b:b,carga:{ev:!!(mail&&cargado),ok:!!(mail&&cargado&&cargado-mail<=60*MIN),min:mail&&cargado?Math.max(0,(cargado-mail)/MIN):null},
       doc:{ev:comp||now>lim,ok:comp&&cuando<=lim,at:cuando,lim:lim},venc:Object.keys(b.venc||{})};});
 }
@@ -1446,9 +1446,9 @@ function newBooking(tipo){
   '<form class="sh-b form" id="nbForm" data-tipo="expo" novalidate>'+tabs+orig+
   '<fieldset><legend>Ventanas</legend><div class="fgrid">'+
    '<label class="f"><span class="flbl">Retiro vacío desde</span><input class="fin" type="datetime-local" id="pf" required value="'+toLocalInput(base)+'"></label>'+
-   '<label class="f"><span class="flbl">Retiro vacío hasta</span><input class="fin" type="datetime-local" id="pt" required value="'+toLocalInput(base+29*HOUR)+'"></label>'+
+   '<label class="f"><span class="flbl">Retiro vacío hasta · corte documental</span><input class="fin" type="datetime-local" id="pt" required value="'+toLocalInput(base+29*HOUR)+'"></label>'+
    '<label class="f"><span class="flbl">Entrega lleno desde</span><input class="fin" type="datetime-local" id="df" required value="'+toLocalInput(base+95*HOUR)+'"></label>'+
-   '<label class="f"><span class="flbl">Entrega lleno hasta</span><input class="fin" type="datetime-local" id="dt" required value="'+toLocalInput(base+107*HOUR)+'"></label>'+
+   '<label class="f"><span class="flbl">Entrega lleno hasta · corte físico</span><input class="fin" type="datetime-local" id="dt" required value="'+toLocalInput(base+107*HOUR)+'"></label>'+
    '<label class="f"><span class="flbl">Patio de retiro</span><select class="fin" id="pl">'+PICK.map(p=>'<option>'+esc(p)+'</option>').join('')+'</select></label>'+
    '<label class="f"><span class="flbl">Terminal de entrega</span><select class="fin" id="dl">'+DELIV.map(p=>'<option>'+esc(p)+'</option>').join('')+'</select></label></div></fieldset>'+
   '<fieldset><legend>Booking</legend><div class="fgrid">'+
@@ -1477,6 +1477,7 @@ async function submitNew(){
   if(!(pt>pf)){err.textContent=imp?'El último día libre debe ser posterior a la disponibilidad en puerto.':'El fin del retiro de vacío debe ser posterior al inicio.';return;}
   if(!(dt>df)){err.textContent=imp?'El límite de devolución debe ser posterior al inicio.':'El fin de la entrega lleno debe ser posterior al inicio.';return;}
   if(df<pf){err.textContent=imp?'La devolución no puede empezar antes del retiro en puerto.':'La entrega lleno no puede empezar antes del retiro de vacío.';return;}
+  if(!imp&&pt>dt){err.textContent='El corte documental (retiro de vacío hasta) no puede ser después del corte físico (entrega lleno hasta).';return;}
   const nums=imp?v('cnums').split(/\n+/).map(x=>x.trim().toUpperCase()).filter(Boolean):[];
   if(nums.length>qty){err.textContent='Hay '+nums.length+' números de contenedor para una cantidad de '+qty+'.';return;}
   const co=!!document.getElementById('ncli'),mail=co?(document.getElementById('nmail').files||[])[0]:null,mailAt=co?new Date(v('nmailAt')).getTime():null;
@@ -1514,7 +1515,7 @@ async function docOk(id,k){
   log((OPS(ui.role)?quien():CL(cli(b)).short)+' recibió '+x[1]+' · '+b.ref+' · docs '+n+'/'+m);
   if(n===m)notify(['coord'],'Documentos completos',b.ref+' · '+m+' de '+m,b.id);
   if(!antes&&liberado(b)){const cs=[...new Set(b.containers.filter(c=>c.carrierId&&IDX[c.status]<=IDX.asignado).map(c=>c.carrierId))];
-    notify(cs.concat([cli(b)]),'Contenedores liberados',b.ref+' · ya se puede retirar en '+b.pickLoc+' hasta '+fmt(b.pickTo),b.id);}
+    notify(cs.concat([cli(b)]),'Contenedores liberados',b.ref+' · ya se puede retirar en '+b.pickLoc+' hasta '+fmt(retHasta(b)),b.id);}
   commit();toast(n===m?'Documentos completos de '+b.ref+'.':'Recibido. Faltan '+(m-n)+' de '+m+'.');
 }
 /* ===== cancelaciones e incidencias ===== */
@@ -1551,7 +1552,7 @@ function reasignDo(bid,cid,at){
   state.incid.push({type:'dp',origen:o,carrierId:cid,bookingId:b.id,ref:b.ref,n:n,motivo:m,at:Date.now(),destino:a});
   log('DP World '+(a==='pub'?'republicó':'reasignó a '+CN[a])+' '+n+' cont. de '+b.ref+' quitados a '+CN[cid]+' ('+m+')',numsDe(sel));
   notify([cid],'Contenedores reasignados',n+' cont. de '+b.ref+' ya no están a tu cargo ('+m+').',b.id);notify(chs,'Viaje reasignado',b.ref+' · '+n+' cont. pasaron a otro transportista',b.id);
-  if(a==='pub')notify(ACT().map(c=>c.id).filter(x=>x!==cid),'Booking republicado',b.ref+' · '+n+' cont. disponibles · retiro hasta '+fmt(b.pickTo),b.id);else notify([a],'Contenedores asignados',n+' cont. de '+b.ref+' · retiro hasta '+fmt(b.pickTo),b.id);
+  if(a==='pub')notify(ACT().map(c=>c.id).filter(x=>x!==cid),'Booking republicado',b.ref+' · '+n+' cont. disponibles · retiro hasta '+fmt(retHasta(b)),b.id);else notify([a],'Contenedores asignados',n+' cont. de '+b.ref+' · retiro hasta '+fmt(b.pickTo),b.id);
   closeModal();commit();toast(a==='pub'?'Republicado a todos los transportistas.':'Reasignado a '+CN[a]+'.');
 }
 function cliCancelForm(bid){
@@ -2329,7 +2330,7 @@ const VIVO_COLS=[['porRet','Por retirar en puerto'],['rutaBod','En ruta a bodega
 function vivoItem(b,c){
   const lg=lugar(b,c),t1=T1(c)||{},t2=T2(c)||{},bd=c.bod||{},sem=semBk(b,[c]),imp=isImpo(b),ago2=x=>x?'desde '+hm(x)+' · '+durTxt(Date.now()-x):'';
   let quien2='',est='',desde='',btn='';
-  if(lg==='porRet'){quien2=t1.driver?esc(t1.driver)+' · '+esc(t1.plate||''):'<span class="muted">Sin chofer</span>';est=c.cita?'Cita '+fCorto(c.cita.at)+' '+hm(c.cita.at):'Retiro hasta '+fCorto(b.pickTo)+' '+hm(b.pickTo);
+  if(lg==='porRet'){quien2=t1.driver?esc(t1.driver)+' · '+esc(t1.plate||''):'<span class="muted">Sin chofer</span>';est=c.cita?'Cita '+fCorto(c.cita.at)+' '+hm(c.cita.at):'Retiro hasta '+fCorto(retHasta(b))+' '+hm(retHasta(b));
     if(!t1.driverId)btn='<button class="btn-p btn-green inl" data-act="asig2" data-b="'+b.id+'" data-c="'+c.id+'" data-n="1">Asignar chofer</button>';}
   else if(lg==='rutaBod'){quien2=esc(t1.driver||'')+' · '+esc(t1.plate||'');est=TRAMO_L[tk(b)][0][0];desde=ago2(t1.ret);}
   else if(lg==='bodega'){quien2='Bodega';est=bodLbl(b,bd.estado||'llego')+(bd.motivo?' · '+bd.motivo:'');desde=ago2(bd.desde);}
@@ -2981,8 +2982,13 @@ function accordion(root){
    Importación: almacenaje libre en puerto (retirar el lleno) y retención libre (devolver el vacío).
    De ellos sale un plazo intermedio para bodega y la jerarquía de avisos: aviso al responsable,
    en riesgo al responsable y a DP World, alerta vencida también al cliente. */
-const PLZ_DEF={avisoH:24,riesgoH:6,margenCarga:8,margenDesc:24};
-const plz=k=>{const v=(state.settings.auto||{})[k];return v===undefined?PLZ_DEF[k]:v;};
+const PLZ_DEF={avisoH:24,riesgoH:6,margenCarga:24,margenDesc:24};
+// la carga del lleno vence como mínimo 12 h antes de su entrega en puerto (por defecto 24 h)
+const plz=k=>{const v=(state.settings.auto||{})[k],x=v===undefined?PLZ_DEF[k]:v;return k==='margenCarga'?Math.max(12,x):x;};
+// exportación: corte documental (pickTo) = fin del retiro de vacío y del sello; corte físico (delTo) = fin de la entrega del lleno.
+// La carga en bodega vence entre ambos cortes: el margen configurado antes del corte físico (24 h, mínimo 12),
+// y si los cortes están más juntos que el margen, a mitad de camino entre los dos (nunca antes del corte documental).
+const cargaHasta=b=>{const m=plz('margenCarga')*HOUR,gap=b.delTo-b.pickTo;return gap>=m?b.delTo-m:b.pickTo+Math.max(0,gap)/2;},retHasta=b=>b.pickTo;
 function limites(b,cs){
   cs=cs||b.containers;const imp=isImpo(b),I=c=>IDX[c.status],now=Date.now();
   const L=imp?[
@@ -2990,10 +2996,11 @@ function limites(b,cs){
     {k:'des',l:'Descarga en bodega',paso:'Descarga',own:'bodega',to:b.delTo-plz('margenDesc')*HOUR,f:c=>I(c)<IDX.bodega},
     {k:'dev',l:'Retención libre',paso:'Devolución de vacío',own:'transportista',to:b.delTo,f:c=>I(c)<IDX.devuelto},
     {k:'doc',l:'Documentos',paso:'Documentos completos',own:'doc',to:b.pickTo,f:c=>docFalta(b).length>0&&I(c)<IDX.retiro}]:[
-    {k:'ret',l:'Retiro de vacío',paso:'Retiro de vacío',own:'transportista',to:b.pickTo,f:c=>I(c)<IDX.retiro},
-    {k:'car',l:'Carga en bodega',paso:'Carga y sello',own:'bodega',to:b.delTo-plz('margenCarga')*HOUR,f:c=>I(c)<IDX.bodega},
-    {k:'ent',l:'Entrega lleno',paso:'Entrega en puerto',own:'transportista',to:b.delTo,f:c=>I(c)<IDX.entregado},
-    {k:'doc',l:'Documentos',paso:'Documentos completos',own:'doc',to:b.delFrom,f:c=>docFalta(b).length>0&&I(c)<IDX.transito}];
+    // tiempos encadenados: corte documental (retiro de vacío y sello) ≤ carga en bodega ≤ corte físico (entrega del lleno)
+    {k:'ret',l:'Retiro de vacío',paso:'Retiro de vacío · corte documental',own:'transportista',to:retHasta(b),f:c=>I(c)<IDX.retiro},
+    {k:'car',l:'Carga en bodega',paso:'Carga y sello',own:'bodega',to:cargaHasta(b),f:c=>I(c)<IDX.bodega},
+    {k:'ent',l:'Entrega lleno',paso:'Entrega en puerto · corte físico',own:'transportista',to:b.delTo,f:c=>I(c)<IDX.entregado},
+    {k:'doc',l:'Documentos',paso:'Documentos completos · corte documental',own:'doc',to:b.pickTo,f:c=>docFalta(b).length>0&&I(c)<IDX.transito}];
   return L.map(m=>{m.cs=cs.filter(m.f);m.pend=m.cs.length;const left=m.to-now;
     m.lv=!m.pend?'done':left<0?'bad':left<=plz('riesgoH')*HOUR?'warn':left<=plz('avisoH')*HOUR?'info':'ok';
     const d=Math.max(1,Math.ceil(-left/DAY));
@@ -3238,7 +3245,7 @@ document.addEventListener('click',e=>{
    case 'adu':{const b=B(t.dataset.id),k=t.dataset.k;b.aduana=b.aduana||{};b.aduana[k]={at:Date.now(),by:ui.role};
      log((OPS(ui.role)?quien():CL(cli(b)).short)+' marcó lista: '+ADU.find(x=>x[0]===k)[1].toLowerCase()+' · '+b.ref);
      if(liberado(b)){const cs=[...new Set(b.containers.filter(c=>c.carrierId&&IDX[c.status]<=IDX.asignado).map(c=>c.carrierId))];
-       notify(cs.concat([cli(b)]),'Contenedores liberados',b.ref+' · ya se puede retirar en '+b.pickLoc+' hasta '+fmt(b.pickTo),b.id);}
+       notify(cs.concat([cli(b)]),'Contenedores liberados',b.ref+' · ya se puede retirar en '+b.pickLoc+' hasta '+fmt(retHasta(b)),b.id);}
      commit();toast(liberado(b)?b.ref+' liberado: el transportista ya puede retirar.':'Listo. Falta '+ADU.filter(x=>!b.aduana[x[0]])[0][1].toLowerCase()+'.');break;}
    case 'nbTipo':newBooking(t.dataset.v);break;
    case 'waOpen':waMenu(document.getElementById('waMenu').hidden);break;
@@ -3333,7 +3340,7 @@ document.addEventListener('click',e=>{
      commit();toast(a==='approve'?'Aprobado. '+CN[f.carrierId]+' ya puede operar.':'Rechazado. Los contenedores vuelven a publicarse.',a!=='approve');break;}
    case 'force':{const b=B(t.dataset.id),cid=document.getElementById('asg-'+b.id).value,n=openCount(b);
      b.containers.filter(c=>c.status==='publicado').forEach(c=>{c.status='asignado';c.carrierId=cid;stamp(c,'asignado');});
-     log(quien()+' asignó directo '+n+' cont. de '+b.ref+' a '+CN[cid]);notify([cid],'Contenedores asignados',n+' cont. de '+b.ref+' · retiro hasta '+fmt(b.pickTo),b.id);notify([cli(b)],'Transporte asignado',n+' cont. de '+b.ref+' ya tienen transporte DP World.',b.id);commit();toast(n+' contenedores asignados a '+CN[cid]+'.');break;}
+     log(quien()+' asignó directo '+n+' cont. de '+b.ref+' a '+CN[cid]);notify([cid],'Contenedores asignados',n+' cont. de '+b.ref+' · retiro hasta '+fmt(retHasta(b)),b.id);notify([cli(b)],'Transporte asignado',n+' cont. de '+b.ref+' ya tienen transporte DP World.',b.id);commit();toast(n+' contenedores asignados a '+CN[cid]+'.');break;}
    case 'reopen':{const b=B(t.dataset.id);b.mode='abierto';b.directTo=null;b.publishedAt=Date.now();b.containers.filter(c=>c.status==='publicado').forEach(c=>stamp(c,'publicado',b.publishedAt));b.hidden=[];b.expLogged=false;log(quien()+' reabrió '+b.ref+' a todos · nuevo plazo de 1 h');notify(ACT().map(c=>c.id),'Booking reabierto',b.ref+' · '+openCount(b)+' cont. · tienes 1 h para confirmar',b.id);commit();toast('Reabierto a todos los transportistas por 1 h.');break;}
    case 'mode':state.settings.mode=t.dataset.v;log('Modo de publicación: '+(t.dataset.v==='directo'?'directo a preferido':'abierto'));commit();break;
    case 'adv':ov.dataset.detail='';advForm(t.dataset.b,t.dataset.c,t.dataset.to);break;
