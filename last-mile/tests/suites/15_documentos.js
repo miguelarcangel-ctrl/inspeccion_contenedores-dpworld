@@ -24,11 +24,11 @@ module.exports={nombre:'Documentos por booking',async run({browser,ok,L}){
   s=await L.st(p);b=s.bookings.find(x=>x.id===b.id);
   ok(b.dchk.fac&&b.dchk.fac.file==='factura.pdf'&&b.dchk.fac.u==='coordina'&&b.docs.includes('factura.pdf'),'registra recibido con adjunto y quién');
   ok(s.log.some(l=>/Coordinación recibió Factura y lista de empaque · MAEU DOCS0001 · docs 2\/4/.test(l.t)),'bitácora: docs 2/4');
-  // plazo: a 3 h de la entrega sin documentos → en riesgo
-  await L.mod(p,`const b=state.bookings.find(x=>x.ref==='MAEU DOCS0001');b.delFrom=Date.now()+3*HOUR;b.alertas={};`);
+  // plazo: a 3 h del corte documental (fin del retiro de vacío) sin documentos → en riesgo
+  await L.mod(p,`const b=state.bookings.find(x=>x.ref==='MAEU DOCS0001');b.pickFrom=Date.now()-DAY;b.pickTo=Date.now()+3*HOUR;b.alertas={};`);
   await L.act(p,'semF',{v:''}).catch(()=>{});s=await L.st(p);
   ok(s.log.some(l=>/En riesgo · Documentos · MAEU DOCS0001/.test(l.t)),'documentos a 3 h → En riesgo en la bitácora');
-  await L.mod(p,`const b=state.bookings.find(x=>x.ref==='MAEU DOCS0001');b.delFrom=Date.now()-HOUR;`);
+  await L.mod(p,`const b=state.bookings.find(x=>x.ref==='MAEU DOCS0001');b.pickTo=Date.now()-HOUR;`);
   await L.act(p,'semF',{v:''}).catch(()=>{});s=await L.st(p);
   ok(s.log.some(l=>/Alerta · Documentos · MAEU DOCS0001/.test(l.t)),'documentos vencidos → Alerta');
   for(const k of ['dex','vgm']){await L.act(p,'kbOpen',{id:b.id});await L.act(p,'docOk',{id:b.id,k});await p.waitForTimeout(200);}
