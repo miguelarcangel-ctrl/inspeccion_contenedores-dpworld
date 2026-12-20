@@ -45,16 +45,15 @@ Mientras se prueba y se muestra la demo, la base no crece más de lo que tienen 
 - **La prueba automática (suite 25)** vacía el espacio de pruebas al terminar, archivos incluidos (`lm_limpiar_prueba` y la acción `limpiar` de `push-lastmile`).
 - **Producción (`dp_bridge`) no tiene estos recortes**: su bitácora y sus marcas no se pueden borrar.
 
-Cuando terminen las pruebas y las demostraciones, se borra todo el espacio `dp_bridge_demo`.
+El espacio `dp_bridge_demo` se borró al arrancar la operación real (dic 2026): la demo ahora corre solo en el navegador con `?demo`.
 
 ## Espacios de datos (`key`)
 | key | Uso |
 |---|---|
-| `dp_bridge_demo` | crlruter.vercel.app (prototipo público; dp-bridge.vercel.app redirige aquí). Se siembra solo con los datos de ejemplo la primera vez; admin puede reiniciarlo. |
 | `dp_bridge_test` | Pruebas automáticas (`?datos=prueba`, suite 25). |
-| `dp_bridge` | Producción. No se siembra ni se reinicia desde la app; se enciende con los usuarios reales. |
+| `dp_bridge` | Operación real en crlruter.vercel.app (dp-bridge.vercel.app redirige aquí). Arrancó con solo la estructura: configuración, Bodega CLP sin personal, cliente CERNAC y el usuario `admin`. La app nunca lo siembra ni lo reinicia; la estructura se generó con `window.DPB_estructura(clave)` y se cargó con `lm_aplicar` desde SQL. |
 
-Sin `servidor.js`, abriendo el archivo directo o con `?local=1`, la app guarda todo en el equipo, como antes. Las suites 1 a 24 corren así.
+Sin `servidor.js`, abriendo el archivo directo, con `?local=1` o con `?demo` (la demo del menú), la app guarda todo en el equipo con los datos de ejemplo. Las suites 1 a 24 corren así.
 
 ## Archivos
 - `esquema.sql`: tablas, funciones y permisos (aplicado como migraciones `lm_dp_bridge_tablas`, `lm_dp_bridge_funciones` y `lm_login_variable`).

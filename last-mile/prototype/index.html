@@ -31,12 +31,12 @@
   <div class="drawer-h"><div class="hdr-logo"><img src="assets/logo-crown.png" alt="Crown Logistic Investment"></div><div><div class="hdr-title">RUTER</div><div class="hdr-sub">Menú</div></div><button type="button" class="mclose" data-act="menuClose" aria-label="Cerrar menú">×</button></div>
   <div class="drawer-who" id="drawerWho"></div>
   <div class="drawer-items" id="drawerItems"></div>
-  <div class="drawer-items drawer-extra"><span class="drawer-lbl">Ayuda</span><button type="button" class="drawer-item" data-act="notif" id="drawerNotif"></button><button type="button" class="drawer-item" data-act="tutorial" id="drawerTut"><span>Ver tutorial</span></button></div>
+  <div class="drawer-items drawer-extra"><span class="drawer-lbl">Ayuda</span><button type="button" class="drawer-item" data-act="notif" id="drawerNotif"></button><button type="button" class="drawer-item" data-act="tutorial" id="drawerTut"><span>Ver tutorial</span></button><a class="drawer-item" id="drawerDemo" href="?demo" target="_blank" rel="noopener"><span>Ver demo</span></a></div>
   <div class="drawer-f"><button type="button" class="link" data-act="reset">Reiniciar demo</button><button type="button" class="hdr-logout" data-act="logout">SALIR</button></div>
 </nav>
 <div class="flow gut"><ol id="flow"></ol></div>
 <main class="lm-main gut"><div class="wrap" id="view"></div></main>
-<footer class="gut"><div class="wrap"><span>Prototipo navegable · datos de ejemplo</span><button class="link" data-act="reset">Reiniciar demo</button></div></footer>
+<footer class="gut"><div class="wrap"><span id="footTxt">Prototipo navegable · datos de ejemplo</span><button class="link" data-act="reset">Reiniciar demo</button></div></footer>
 <div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toasts" aria-live="polite"></div>
 <div class="wa-fab" id="waFab" hidden><div class="wa-menu" id="waMenu" role="menu" aria-label="Contactar a DP World por WhatsApp" hidden></div><button type="button" class="wa-btn" data-act="waOpen" aria-label="Contactar a DP World por WhatsApp" aria-expanded="false" aria-controls="waMenu"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 6.9L3 29l6.5-2c1.9 1 4.1 1.6 6.5 1.6 7.2 0 13-5.7 13-12.8S23.2 3 16 3zm0 23.4c-2.1 0-4.1-.6-5.8-1.7l-.4-.3-3.8 1.2 1.2-3.7-.3-.4a10.5 10.5 0 0 1-1.8-5.7C5.1 9.9 10 5.3 16 5.3s10.9 4.6 10.9 10.5S22 26.4 16 26.4zm6-7.8c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.2-.7.1-.3-.2-1.4-.5-2.6-1.6-1-.9-1.6-1.9-1.8-2.2-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.7s1.2 3.1 1.4 3.4c.2.2 2.3 3.5 5.6 4.9 2.8 1.1 3.3.9 3.9.8.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg></button></div>
@@ -78,6 +78,7 @@
     <button type="button" class="lg-btn lg-alt" id="lg-bodBtn" data-act="lgBod" data-v="1">Ingresar como bodega</button>
     <form id="lgBod" novalidate hidden></form>
     <div class="lg-demo" id="lg-demoW"><span class="lg-lbl">Usuarios de prueba · contraseña «demo» · chofer: 8-745-1203 · bodega: Ana Morales 3-712-1045</span><div id="lg-demo"></div></div>
+    <a class="lg-demo-link" id="lgDemoLink" href="?demo">Ver la demo con datos de ejemplo</a>
     <div class="login-footer">USO INTERNO EXCLUSIVO</div>
   </div>
 </div>
@@ -604,6 +605,13 @@ const SRV=(()=>{
     return L;}
   // datos de ejemplo completos: seed() más lo que agrega migrate() (usuarios, flota, bodegas, cotizaciones…)
   function semilla(){const prev=state;state=seed();migrate();const st=state;state=prev;return st;}
+  // Arranque de la operación real: solo la estructura (configuración, bodega CLP sin personal, cliente CERNAC y el admin), sin datos de ejemplo
+  function estructura(pass){const st=semilla();
+    ['bookings','hist','incid','confs','log','quotes','ships','chCola'].forEach(k=>{if(Array.isArray(st[k]))st[k]=[];});delete st.arch;delete st.uso;
+    st.flota={choferes:[],camiones:[]};st.carriers=[];st.clients=(st.clients||[]).filter(c=>c.id==='k1');
+    st.users=[{u:'admin',n:'Administrador',role:'admin',active:true,pass:pass}];
+    st.bodegas=(st.bodegas||[]).map(b=>Object.assign({},b,{personal:[]}));st.settings.wa={ger:'',ventas:''};st.settings.auto.tel='';
+    const F=filas(st);return cambiosDe(F,huella(F),true).c;}
   async function reiniciar(){const st=semilla(),F=filas(st),d=cambiosDe(F,huella(F),true);await rpc('lm_reiniciar',{p_token:tok,p_key:C.key,p_cambios:d.c});
     SN=null;desde=0;aplicar(await rpc('lm_cambios',{p_token:tok,p_key:C.key,p_desde:0}));save(true);}
   async function arranque(){
@@ -623,7 +631,7 @@ const SRV=(()=>{
     const sub=(await reg.pushManager.getSubscription())||(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8})),j=sub.toJSON();
     await rpc('lm_push_alta',{p_token:tok,p_key:C.key,p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});}
   return {on:on,key:on?C.key:'',cache:on?'dpw-lastmile-srv-'+C.key:'',get yo(){return yo;},get tok(){return tok;},get ultimo(){return ultimo;},get error(){return error;},
-    entrar:entrar,salir:salir,arranque:arranque,programar:programar,sync:sync,reiniciar:reiniciar,subir:subir,bajar:bajar,pushAlta:pushAlta,
+    entrar:entrar,salir:salir,arranque:arranque,estructura:estructura,programar:programar,sync:sync,reiniciar:reiniciar,subir:subir,bajar:bajar,pushAlta:pushAlta,
     aviso:(para,t,x,bk)=>{avQ.push({para:para,t:t,x:x,bk:bk||null});},
     leidos:ids=>{if(tok)rpc('lm_avisos_leidos',{p_token:tok,p_key:C.key,p_ids:ids||null}).catch(()=>{});},
     prueba:espera=>fn({accion:'prueba',espera:espera||0}),
@@ -3382,7 +3390,17 @@ load();
 setTimeout(()=>{if(state&&state.arch)archDe([Date.now()-100*DAY,Infinity]);archTick();},800);
 if(SRV.on&&!SRV.tok)ui.auth=false;
 ffSync();alertTick(!state.alertInit);state.alertInit=true;save(SRV.on);
-if(SRV.on){const r=document.querySelector('.login-ref');if(r)r.textContent+=' · Datos en el servidor';SRV.arranque();}
+/* Modo: operación real (crlruter.vercel.app → espacio dp_bridge) o demo (?demo, datos de ejemplo solo en este equipo) */
+const REAL=SRV.on&&SRV.key==='dp_bridge',DEMO_WEB=!SRV.on&&/^https?:/.test(location.protocol)&&/[?&]demo\b/.test(location.search);
+document.body.classList.add(REAL?'modo-real':'modo-demo');
+(()=>{const ref=document.querySelector('.login-ref'),dm=document.getElementById('drawerDemo'),ft=document.getElementById('footTxt');
+  if(REAL){ref.textContent='DAL Colón Logistics Park · Panamá';document.getElementById('lg-ced').placeholder='Ej.: 8-000-0000';}
+  else if(SRV.on)ref.textContent+=' · Datos en el servidor';
+  if(DEMO_WEB){ref.textContent='Demo · datos de ejemplo en este equipo';ft.textContent='Demo · datos de ejemplo, solo en este equipo';
+    dm.href=location.pathname;dm.removeAttribute('target');dm.querySelector('span').textContent='Ir a la app real';}
+  else if(!REAL)dm.hidden=true;})();
+if(SRV.on)SRV.arranque();
+window.DPB_estructura=SRV.estructura; // lo usa el arranque de la operación real (ver last-mile/servidor/README.md)
 if(/[?&]lista\b/.test(location.search))ui.vista='lista';
 state.bookings.forEach(b=>{if(expired(b))expSeen.add(b.id);});
 render();
