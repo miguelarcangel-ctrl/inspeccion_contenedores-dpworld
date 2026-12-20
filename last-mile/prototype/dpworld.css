@@ -1161,3 +1161,8 @@ main.lm-main{padding-block:18px 56px}
 /* marca propia: monograma de la app (sin logos de terceros) */
 .marca{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#14707e,#0f3b45);color:#fff;font:800 14px/1 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.5px}
 .marca-lg{width:52px;height:52px;border-radius:14px;font-size:20px;margin:0 auto 8px}
+/* operación real vs. demo: en la real no hay usuarios de prueba ni botón de reiniciar; la demo se abre aparte */
+.modo-real .lg-demo,.modo-real [data-act="reset"],.modo-real footer.gut,.modo-real .flow{display:none!important}
+.modo-demo .lg-demo-link{display:none!important}
+.lm .lg-demo-link{display:block;text-align:center;margin-top:16px;font-size:13px;font-weight:600;color:#14707e;text-decoration:underline;text-underline-offset:3px}
+.lm a.drawer-item{text-decoration:none}
