@@ -1166,3 +1166,8 @@ main.lm-main{padding-block:18px 56px}
 .modo-demo .lg-demo-link{display:none!important}
 .lm .lg-demo-link{display:block;text-align:center;margin-top:16px;font-size:13px;font-weight:600;color:#14707e;text-decoration:underline;text-underline-offset:3px}
 .lm a.drawer-item{text-decoration:none}
+/* detalle del booking: la corrección de estado va plegada para no repetir el estado del contenedor */
+.lm details.fix{display:inline-block;margin-left:8px;font-size:12px;vertical-align:middle}
+.lm details.fix summary{cursor:pointer;color:var(--t3,#7a8a90);text-decoration:underline;text-underline-offset:3px;list-style:none}
+.lm details.fix summary::-webkit-details-marker{display:none}
+.lm details.fix[open] summary{margin-bottom:6px}
