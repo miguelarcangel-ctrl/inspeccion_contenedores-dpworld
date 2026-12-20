@@ -2037,22 +2037,26 @@ function tramosHtml(b){
   const leg=(c,n)=>{const t=(c.tramos||[])[n-1];if(!t)return '<span class="muted">—</span>';const dp=r==='cliente';
     return '<span>'+(t.driver?esc(t.driver)+(t.plate?' · '+esc(t.plate):''):'<span class="muted">Sin chofer</span>')+(dp?' <span class="muted" style="font-size:12px">· DP World</span>':ops&&t.carrierId?' <span class="muted" style="font-size:12px">· '+esc(shortCN(t.carrierId))+'</span>':'')+'</span>'+
       '<span class="muted" style="display:block;font-size:12px">'+(t.ret?esc(TL[n-1][0])+' '+h(t.ret):t.asg?'Asignado '+h(t.asg):'')+(t.ent?' · '+esc(TL[n-1][1])+' '+h(t.ent):'')+'</span>';};
-  const acc=c=>{const lg=lugar(b,c),bd=c.bod||{};
+  const bodCtl=(c,bd)=>'<span class="row" style="gap:6px"><select class="fin" id="be-'+c.id+'" aria-label="Estado en bodega">'+BOD_E[tk(b)].map(x=>'<option value="'+x[0]+'"'+(x[0]===bd.estado?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select><input class="fin" id="bm-'+c.id+'" placeholder="Motivo (si aplica)" style="max-width:180px"><button class="btn-p btn-navy inl" data-act="bodEst" data-b="'+b.id+'" data-c="'+c.id+'">Guardar estado</button>'+(r==='bodega'?'<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="bodega">'+BOD_FIN[tk(b)]+'</button>':'')+'</span>';
+  const acc=c=>{const lg=lugar(b,c);
     if(lg==='porRet'&&(r==='transportista'&&c.carrierId===ui.carrier||ops)&&c.carrierId)return '<button class="btn-p btn-'+(T1(c)?'navy':'green')+' inl" data-act="asig2" data-b="'+b.id+'" data-c="'+c.id+'" data-n="1">'+(T1(c)?'Cambiar chofer':'Asignar chofer')+'</button>';
     if(lg==='rutaBod'&&(r==='transportista'&&c.carrierId===ui.carrier||ops))return '<button class="btn-p btn-green inl" data-act="entBod" data-b="'+b.id+'" data-c="'+c.id+'">Entregado en bodega</button>';
-    if(lg==='bodega'&&(r==='bodega'||ops))return '<span class="row" style="gap:6px"><select class="fin" id="be-'+c.id+'" aria-label="Estado en bodega">'+BOD_E[tk(b)].map(x=>'<option value="'+x[0]+'"'+(x[0]===bd.estado?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select><input class="fin" id="bm-'+c.id+'" placeholder="Motivo (si aplica)" style="max-width:180px"><button class="btn-p btn-navy inl" data-act="bodEst" data-b="'+b.id+'" data-c="'+c.id+'">Guardar estado</button>'+(r==='bodega'?'<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="bodega">'+BOD_FIN[tk(b)]+'</button>':'')+'</span>';
+    // el estado en bodega se edita en la columna Estado (no en una columna aparte)
     if((lg==='listo'||lg==='asig2')&&ops)return '<button class="btn-p btn-'+(lg==='listo'?'green':'navy')+' inl" data-act="asig2" data-b="'+b.id+'" data-c="'+c.id+'">'+(lg==='listo'?'Asignar chofer':'Cambiar chofer')+'</button>';
     return '';};
   // un solo estado por contenedor: antes de retirarse, el de la asignación; después, dónde está (con el estado en bodega)
   const st=c=>{const lg=lugar(b,c),bd=c.bod||{};
     if(IDX[c.status]<IDX.asignado)return r==='cliente'?'<span class="cli-badge wait">Programando</span>':'<b>'+esc(c.status==='publicado'?'Sin transportista':'Por aprobar')+'</b>';
+    if(lg==='bodega'&&(r==='bodega'||ops))return '<b>'+esc(L[lg])+'</b>'+(bd.estado?'<span class="muted" style="display:block;font-size:12px">desde '+h(bd.desde)+'</span>':'')+'<div style="margin-top:6px">'+bodCtl(c,bd)+'</div>';
     return '<b>'+esc(L[lg])+'</b>'+(lg==='bodega'&&bd.estado?'<span class="muted" style="display:block;font-size:12px">'+esc(bodLbl(b,bd.estado))+' · desde '+h(bd.desde)+(bd.motivo?' · '+esc(bd.motivo):'')+'</span>':'');};
   const car=c=>IDX[c.status]<=IDX.asignado?'<select data-act="reassign" data-b="'+b.id+'" data-c="'+c.id+'" aria-label="Transportista"><option value="">— Sin asignar —</option>'+CARRIERS.filter(k=>k.active!==false||k.id===c.carrierId).map(k=>'<option value="'+k.id+'"'+(k.id===c.carrierId?' selected':'')+'>'+esc(k.name)+'</option>').join('')+'</select>':esc(CN[c.carrierId]||'—');
+  // número del contenedor: operaciones y el transportista dueño lo escriben aquí (ISO: 4 letras + 7 dígitos)
+  const num=c=>(ops||r==='transportista'&&c.carrierId===ui.carrier)&&c.status!=='publicado'&&IDX[c.status]<IDX.devuelto?'<input class="fin mono cn-num" data-act="setNum" data-b="'+b.id+'" data-c="'+c.id+'" value="'+esc(c.number||'')+'" placeholder="Escribe el número" maxlength="13" aria-label="Número del contenedor '+c.seq+'" style="max-width:150px">':(esc(c.number)||'<span class="muted">Por asignar</span>');
   const fix=c=>ops?'<details class="fix"><summary>Corregir estado</summary><select data-act="fix" data-b="'+b.id+'" data-c="'+c.id+'" aria-label="Corregir estado">'+ST.map(s=>'<option value="'+s.k+'"'+(s.k===c.status?' selected':'')+'>'+esc(s.l)+'</option>').join('')+'</select></details>':'';
   const cs=b.containers.filter(c=>r!=='transportista'||c.status==='publicado'||(c.tramos||[]).some(t=>t&&t.carrierId===ui.carrier)||c.carrierId===ui.carrier);
   if(!cs.length)return '';
   return '<div class="sec"><div class="psect-hdr"><h2 class="psect-title">Contenedores · tramos y bodega</h2><span class="psect-cnt">'+cs.length+'</span></div><div class="tw"><table class="t"><thead><tr><th>#</th><th>Contenedor</th><th>Estado · dónde está</th><th>Tramo 1 · puerto → bodega</th><th>Tramo 2 · bodega → puerto</th>'+(ops?'<th>Transportista</th>':'')+'<th>Sello</th><th>Pruebas</th><th></th></tr></thead><tbody>'+
-    cs.map(c=>'<tr><td class="num">'+c.seq+'</td><td class="mono">'+(esc(c.number)||'<span class="muted">Por asignar</span>')+'</td><td>'+st(c)+'</td><td>'+leg(c,1)+'</td><td>'+leg(c,2)+'</td>'+(ops?'<td>'+car(c)+'</td>':'')+
+    cs.map(c=>'<tr><td class="num">'+c.seq+'</td><td class="mono">'+num(c)+'</td><td>'+st(c)+'</td><td>'+leg(c,1)+'</td><td>'+leg(c,2)+'</td>'+(ops?'<td>'+car(c)+'</td>':'')+
       '<td class="mono">'+(esc(c.seal)||'<span class="muted">—</span>')+'</td><td style="font-size:12.5px">'+(c.proofs.length?'<div class="docs">'+c.proofs.map(p=>docBtn(b.id+'/'+c.id+'/'+p.name,p.name,b.ref,p.type)).join('')+'</div>':'<span class="muted">—</span>')+'</td>'+
       '<td class="r">'+acc(c)+fix(c)+'</td></tr>').join('')+'</tbody></table></div></div>';
 }
@@ -2160,7 +2164,7 @@ function chMark(bid,cid,n){
   const me=chMe(),b=B(bid),c=b&&b.containers.find(x=>x.id===cid),t=c&&(c.tramos||[])[n-1];if(!me||!t||t.driverId!==me.id)return;
   const ps=chPaso({b:b,c:c,n:n,t:t});if(!ps.next)return toast(ps.wait||'Este tramo ya terminó.',true);
   const imp=isImpo(b),k=ps.k,at=Date.now();let to=null;
-  if(n===1&&k==='ret'){c.number=c.number||cnum(b.naviera);c.driverId=t.driverId;c.truckId=t.truckId;c.driver=t.driver;c.plate=t.plate;c.ramp='ESPERA_RAMPA';c.rampa=null;to='retiro';}
+  if(n===1&&k==='ret'){if(!SRV.on)c.number=c.number||cnum(b.naviera);c.driverId=t.driverId;c.truckId=t.truckId;c.driver=t.driver;c.plate=t.plate;c.ramp='ESPERA_RAMPA';c.rampa=null;to='retiro';}
   else if(n===1){t.ent=at;c.bod={estado:'llego',desde:at,motivo:'',hist:[{e:'llego',at:at,u:me.id}]};notify(['bodega','bodegaop'],'Llegó a bodega',(c.number||'#'+c.seq)+' · '+b.ref+' · '+(imp?'por descargar':'por cargar'),b.id);}
   else if(k==='ret')to='transito';
   else to=imp?'devuelto':'entregado';
@@ -3025,7 +3029,8 @@ function semBk(b,cs){
   if(cs.every(c=>c.status==='devuelto'))return ['ok','Completado'];
   if(cs===b.containers&&expired(b))return ['bad','Venció sin cubrir'];
   if(noShows().some(x=>x.b.id===b.id&&(cs===b.containers||x.cid===ui.carrier)))return ['bad','Posible no-show'];
-  const LM=limites(b,cs),lb=LM.find(m=>m.lv==='bad');if(lb)return ['bad',lb.txt];
+  // los documentos (subir archivos) no condicionan el semáforo: se ven en «Docs» y en «Sin documentos»
+  const LM=limites(b,cs).filter(m=>m.k!=='doc'),lb=LM.find(m=>m.lv==='bad');if(lb)return ['bad',lb.txt];
   // lleno sin chofer o posiciones sin cubrir son pendientes normales (p. ej. faltan sellos o el hold): ámbar solo si su plazo está cerca
   const cerca=k=>(LM.find(m=>m.k===k)||{}).lv==='warn',nPub=cs.filter(c=>c.status==='publicado').length;let pend='';
   if(cs===b.containers&&cs.some(c=>lugar(b,c)==='listo')){if(cerca('ent'))return ['warn','Listo · asignar chofer'];pend='Listo · asignar chofer';}
@@ -3033,7 +3038,7 @@ function semBk(b,cs){
   if(cs.some(c=>c.status==='confirmado'))return ['warn','Por aprobar'];
   if(!liberado(b)&&porRet)return ['warn','Esperando documentos'];
   const inc=cs.find(c=>lugar(b,c)==='bodega'&&c.bod&&(BOD_E[tk(b)].find(x=>x[0]===c.bod.estado)||[])[2]);if(inc)return ['warn',bodLbl(b,inc.bod.estado)];
-  if(cs.some(c=>c.status==='asignado'&&!c.cita)&&b.pickFrom-now<24*HOUR)return ['warn','Sin cita de retiro'];
+  if(cs.some(c=>c.status==='asignado'&&!c.cita)&&b.pickFrom-now<24*HOUR){if(cerca('ret'))return ['warn','Sin cita de retiro'];pend=pend||'Sin cita de retiro';}
   const lw=LM.find(m=>m.lv==='warn');if(lw)return ['warn',lw.txt];
   return ['ok',pend||'A tiempo'];
 }
@@ -3351,10 +3356,14 @@ document.addEventListener('change',e=>{
   else if(a==='pref'){state.settings.preferred=t.value;log('Proveedor preferido: '+CN[t.value]);commit();}
   else if(a==='fix'){const b=B(t.dataset.b),c=b.containers.find(x=>x.id===t.dataset.c);const old=c.status;c.status=t.value;stamp(c,t.value);if(IDX[t.value]>IDX[old])ST.slice(IDX[old]+1,IDX[t.value]+1).forEach(x=>{if(!isImpo(b)||x.k!=='entregado')tramoSync(b,c,x.k);});else tramoTrim(b,c);
     if(IDX[t.value]===0){c.carrierId=null;c.confId=null;}
-    if(IDX[t.value]>=IDX.retiro&&!c.number){c.number=cnum(b.naviera);}
+    if(IDX[t.value]>=IDX.retiro&&!c.number&&!SRV.on){c.number=cnum(b.naviera);}
     if(IDX[t.value]>=IDX.asignado&&!c.carrierId){c.carrierId=b.directTo||state.settings.preferred;}
     c.rampa=null;c.ramp=t.value==='retiro'?'ESPERA_RAMPA':null;
     log(quien()+' corrigió '+b.ref+' #'+c.seq+': '+LBL[old]+' → '+LBL[t.value]);commit();toast('Estado corregido.');}
+  else if(a==='setNum'){const b=B(t.dataset.b),c=b&&b.containers.find(x=>x.id===t.dataset.c);if(!c)return;const v=t.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(v===(c.number||''))return;if(v&&!/^[A-Z]{4}\d{7}$/.test(v)){toast('El número lleva 4 letras y 7 dígitos, p. ej. MRKU6421356.',true);t.value=c.number||'';return;}
+    const dup=v&&state.bookings.some(x=>x.containers.some(y=>y!==c&&y.number===v&&IDX[y.status]<IDX.devuelto));if(dup){toast(v+' ya está en otro contenedor abierto.',true);t.value=c.number||'';return;}
+    const old=c.number||'';c.number=v;log(quien()+' '+(old?'cambió el número de '+old+' a '+(v||'vacío'):'registró el número '+v)+' · '+b.ref+' #'+c.seq,[v||old]);commit();toast(v?'Número guardado: '+v+'.':'Número borrado.');}
   else if(a==='reassign'){const b=B(t.dataset.b),c=b.containers.find(x=>x.id===t.dataset.c);
     if(!t.value){c.carrierId=null;c.status='publicado';c.confId=null;}else{c.carrierId=t.value;c.confId=null;if(IDX[c.status]<2){c.status='asignado';stamp(c,'asignado');}}
     log(quien()+' asignó '+b.ref+' #'+c.seq+' a '+(CN[t.value]||'nadie'));commit();toast('Contenedor reasignado.');}
