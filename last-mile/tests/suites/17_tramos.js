@@ -9,7 +9,7 @@ module.exports={nombre:'Tramos y estados de bodega',async run({browser,ok,L}){
   ok(all.filter(([b,c])=>c.status==='bodega').every(([b,c])=>c.bod&&c.bod.estado==='completa'&&c.tramos[0].ent),'migración: en bodega con carga o descarga completa');
   ok(all.filter(([b,c])=>I[c.status]<3).every(([b,c])=>!c.tramos||!c.tramos.length||(c.tramos.length===1&&!c.tramos[0].ret)),'migración: por retirar sin marcas de tramo');
   // exportación de punta a punta con choferes distintos
-  await L.mod(p,`const b=state.bookings.find(x=>x.tipo!=='impo'&&x.containers.some(c=>c.carrierId==='c1'&&c.status==='asignado'));b.pickLoc='Patio Maersk · MIT';b.delLoc='MIT · Manzanillo';b.size="40' HC";const c=b.containers.find(c=>c.carrierId==='c1'&&c.status==='asignado');state._r=[b.id,c.id];`);
+  await L.mod(p,`const b=state.bookings.find(x=>x.tipo!=='impo'&&x.containers.some(c=>c.carrierId==='c1'&&c.status==='asignado'));b.pickLoc='Patio Maersk · MIT';b.delLoc='MIT · Manzanillo';b.size="40' HC";b.containers.forEach((k,i)=>{k.tara=k.tara||3750;k.seal=k.seal||'SL'+i;if(k.status!=='publicado')k.number=k.number||'TSTU700000'+i;});state.settings.auto=Object.assign(state.settings.auto||{},{margenDatos:1});const c=b.containers.find(c=>c.carrierId==='c1'&&c.status==='asignado');state._r=[b.id,c.id];`);
   s=await L.st(p);const [bid,cid]=s._r;const C=async()=>(await L.st(p)).bookings.find(x=>x.id===bid).containers.find(x=>x.id===cid);
   await L.salir(p);await L.login(p,'costa');
   await L.act(p,'adv',{b:bid,c:cid,to:'retiro'});ok(/Retirado del puerto · vacío/.test(await L.texto(p)),'el paso se llama «Retirado del puerto · vacío»');

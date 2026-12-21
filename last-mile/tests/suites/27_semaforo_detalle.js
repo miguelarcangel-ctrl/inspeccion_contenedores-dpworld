@@ -19,7 +19,7 @@ module.exports={nombre:'Semáforo y detalle del booking',async run({ok,L}){
       mk('sE','SIN-DOCS',{pickTo:now+3*DAY,delTo:now+3*DAY,dchk:{}},[lleno('e1',1),lleno('e2',2)]),
       mk('sF','CITA-LEJOS',{pickFrom:now+2*HOUR,pickTo:now+3*DAY,delTo:now+6*DAY},[asg('f1',1),asg('f2',2)]),
       mk('sG','CITA-CERCA',{pickFrom:now+HOUR,pickTo:now+3*HOUR,delTo:now+6*DAY},[asg('g1',1),asg('g2',2)]),
-      mk('sH','EN-BODEGA',{pickTo:now+3*DAY,delTo:now+3*DAY},[Object.assign(lleno('h1',1),{status:'retiro',bod:{estado:'cargando',desde:now-HOUR,hist:[]}})])];state.hist=[];state.confs=[];`);
+      mk('sH','EN-BODEGA',{pickTo:now+3*DAY,delTo:now+3*DAY},[Object.assign(lleno('h1',1),{status:'retiro',bod:{estado:'cargando',desde:now-HOUR,hist:[]}})])];state.hist=[];state.confs=[];state.settings.auto=Object.assign(state.settings.auto||{},{margenDatos:1});`);
   await L.sec(p,'main');
   const card=id=>p.evaluate(id=>{const x=document.querySelector('.kb-card[data-id="'+id+'"]');return x?{c:x.className,t:x.textContent}:null;},id);
   let x=await card('sA');ok(x&&/\bok\b/.test(x.c)&&/Listo · asignar chofer/.test(x.t),'lleno sin chofer con la entrega lejos: verde y dice «Listo · asignar chofer»');
