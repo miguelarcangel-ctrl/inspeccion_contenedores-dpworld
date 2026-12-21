@@ -22,6 +22,9 @@ module.exports={nombre:'Contenedor, tara y sello',async run({ok,L}){
   await editar('3750','ml-123456');const c=await c1();ok(c.tara===3750,'la tara se guarda en kg');ok(c.seal==='ML-123456','el sello se guarda en mayúsculas');
   ok(await p.evaluate(()=>/Tara 3[.,\s]?750 kg/.test(document.querySelector('#sheet tbody tr:first-child').textContent)&&/ML-123456/.test(document.querySelector('#sheet tbody tr:first-child').textContent)),'después de guardar, la fila muestra la tara y el sello');
   ok((await L.st(p)).log.some(l=>/registró tara 3750 kg, sello ML-123456/.test(l.t)),'tara y sello quedan en la bitácora');
+  // la rampa que asigna la app de Rampas se ve en la columna Estado
+  await L.act(p,'close');await L.mod(p,`const c=state.bookings[0].containers[0];c.status='retiro';c.tramos=[{carrierId:'c1',ret:Date.now()-3600e3,ent:Date.now()-600e3}];c.bod={estado:'cargando',desde:Date.now(),hist:[]};c.rampa='R2';`);
+  await L.act(p,'detail',{id:'dX'});ok(await p.evaluate(()=>/Rampa R2/.test(document.querySelector('#sheet tbody tr:first-child').children[2].textContent)),'la rampa donde está el contenedor se ve junto a su estado');
   // reporte del booking
   const dl=p.waitForEvent('download');await p.click('#sheet [data-act="bkRep"]');const d=await dl,txt=require('fs').readFileSync(await d.path(),'utf8');
   ok(/Ruter_Booking_DATOS/.test(d.suggestedFilename())&&/Contenedores/.test(txt)&&/Tara \(kg\)/.test(txt)&&/ML-123456/.test(txt)&&/Plazos/.test(txt)&&/Historial de estados/.test(txt)&&/Bitácora/.test(txt),'«Exportar reporte» baja el booking con contenedores, tara, sello, plazos, historial y bitácora');
