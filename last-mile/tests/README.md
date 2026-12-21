@@ -32,6 +32,7 @@ Si `require('playwright')` no se encuentra, usar `NODE_PATH=/opt/node22/lib/node
 | 26 Operación real y demo | Sirve el prototipo por http con Supabase simulado: la dirección principal usa `dp_bridge`, no siembra, sin usuarios de prueba ni «Reiniciar demo», con «Ver demo» en login y menú; `?demo` corre sin servidor con datos de ejemplo y el menú vuelve a la app real. |
 | 27 Semáforo y detalle | Los documentos no cambian el color; listo sin chofer, sin cubrir y sin cita pasan a ámbar solo cerca de su plazo; el detalle es una sola tabla con el estado en bodega en la columna Estado; el número de contenedor se escribe en la tabla, validado y sin duplicados. |
 | 28 Tiempos encadenados | Exportación: retiro de vacío, documentos y sello vencen en el corte documental; la entrega del lleno en el corte físico; la carga vence entre ambos, 24 h antes del corte físico (nunca menos de 12 h) o a mitad de camino si los cortes están muy juntos. |
+| 29 Contenedor, tara y sello | Exportación: número, tara y sello hacen falta 12 h antes del corte documental y cuentan en el semáforo (ámbar cerca, rojo vencido); se registran en la tabla del booking, validados y en bitácora. |
 
 Cómo están hechas: el script de la app vive dentro de una IIFE, así que las pruebas actúan como un usuario (botones con `data-act`, campos del formulario) y leen o preparan datos en `localStorage` (`lib.js`: `act`, `st`, `mod`). Cada tarea nueva del plan agrega su grupo aquí y todo debe quedar en verde antes de fusionar.
 

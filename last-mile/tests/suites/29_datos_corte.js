@@ -1,0 +1,26 @@
+/* Datos del corte documental en exportación: número de contenedor, tara y sello.
+   Hacen falta 12 h antes del corte documental (configurable) y sí cuentan en el semáforo:
+   ámbar cuando faltan pocas horas, rojo si se pasó la hora sin tenerlos. Se registran en la tabla del booking. */
+module.exports={nombre:'Contenedor, tara y sello',async run({ok,L}){
+  const browser=await L.pw.chromium.launch();
+  const p=await L.abrir(browser,{w:1280,h:900});await L.login(p,'admin');
+  const prep=(ptH,datos)=>L.mod(p,`const base=state.bookings.find(x=>x.tipo!=='impo'),now=Date.now();
+    const c=(id,n)=>Object.assign({id:id,seq:n,status:'asignado',carrierId:'c1',number:'TSTU000000'+n,driver:'',plate:'',seal:'',tara:null,loaded:null,proofs:[],cita:{at:now+HOUR},t:{publicado:now-HOUR,asignado:now-HOUR}},ARG.d?{seal:'S'+n,tara:3750}:{});
+    state.bookings=[Object.assign(JSON.parse(JSON.stringify(base)),{id:'dX',ref:'DATOS',qty:2,pickFrom:now-DAY,pickTo:now+ARG.pt*HOUR,delFrom:now,delTo:now+6*DAY,publishedAt:now-HOUR,slaMin:99999,mode:'directo',directTo:'c1',alertas:{},venc:{},dchk:{},containers:[c('x1',1),c('x2',2)]})];`,{pt:ptH,d:datos});
+  const card=async()=>{await L.sec(p,'main');return p.evaluate(()=>{const x=document.querySelector('.kb-card[data-id="dX"]');return x?{c:x.className,t:x.textContent}:{c:'',t:''};});};
+  await prep(40,false);let x=await card();ok(/\bok\b/.test(x.c),'faltan tara y sello pero el corte documental está lejos: verde');
+  await prep(15,false);x=await card();ok(/\bwarn\b/.test(x.c)&&/Faltan contenedor, tara o sello/.test(x.t),'a menos de 6 h de la hora límite (12 h antes del corte documental): ámbar');
+  await prep(10,false);x=await card();ok(/\bbad\b/.test(x.c)&&/Faltan contenedor, tara o sello/.test(x.t),'pasada la hora límite sin tara ni sello: rojo');
+  await prep(10,true);x=await card();ok(!/\bbad\b/.test(x.c)&&!/Faltan contenedor/.test(x.t),'con número, tara y sello el booking sale del rojo');
+  // registro en la tabla
+  await prep(10,false);await L.act(p,'detail',{id:'dX'});
+  const put=(sel,i,v)=>p.evaluate(([s,i,v])=>{const e=document.querySelectorAll('#sheet '+s)[i];e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));},[sel,i,v]);
+  const c1=async()=>{await p.waitForTimeout(150);return (await L.st(p)).bookings[0].containers[0];};
+  await put('input.cn-tara',0,'50');ok(!(await c1()).tara,'una tara fuera de rango no se guarda');
+  await put('input.cn-tara',0,'3750');ok((await c1()).tara===3750,'la tara se guarda en kg');
+  await put('input.cn-sello',0,'ml-123456');ok((await c1()).seal==='ML-123456','el sello se guarda en mayúsculas');
+  ok((await L.st(p)).log.some(l=>/registró la tara 3750 kg/.test(l.t))&&(await L.st(p)).log.some(l=>/registró el sello ML-123456/.test(l.t)),'tara y sello quedan en la bitácora');
+  await L.act(p,'close');
+  ok(!p.errs.length,'sin errores JS '+p.errs.join(' | '));
+  await browser.close();
+}};
