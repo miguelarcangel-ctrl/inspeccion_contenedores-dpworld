@@ -690,7 +690,7 @@ function aduanaHtml(b){
 function windows(b){
   if(isImpo(b))return '<div class="win"><div><span class="flbl">Retiro lleno · puerto</span><span class="t">'+fmt(b.pickFrom)+' → '+fmt(b.pickTo)+'</span><span class="loc">'+esc(b.pickLoc)+' · almacenaje libre hasta '+fmt(b.pickTo)+'</span></div>'+
     '<div><span class="flbl">Devolución de vacío</span><span class="t">'+fmt(b.delFrom)+' → '+fmt(b.delTo)+'</span><span class="loc">'+esc(b.delLoc)+' · retención libre hasta '+fmt(b.delTo)+'</span></div></div>'+plazosHtml(b)+aduanaHtml(b);
-  return '<div class="win"><div><span class="flbl">Retiro de vacío</span><span class="t">'+fmt(b.pickFrom)+' → '+fmt(retHasta(b))+'</span><span class="loc">'+esc(b.pickLoc)+'</span></div>'+
+  return '<div class="win"><div><span class="flbl">Retiro de vacío</span><span class="t">'+fmt(b.pickFrom)+' → '+fmt(retHasta(b))+'</span><span class="loc">'+esc(b.pickLoc)+(b.docTo?' · corte documental '+fmt(b.docTo):'')+'</span></div>'+
     '<div><span class="flbl">Entrega lleno</span><span class="t">'+fmt(b.delFrom)+' → '+fmt(b.delTo)+'</span><span class="loc">'+esc(b.delLoc)+'</span></div></div>'+plazosHtml(b)+aduanaHtml(b);
 }
 function idRow(b,extra){return '<div class="bk-id"><span class="bk-ref">'+esc(b.ref)+'</span>'+tipoTag(b)+'<span class="tag size">'+b.qty+' × '+esc(b.size)+'</span><span class="tag">'+esc(b.naviera)+'</span>'+(extra||'')+'</div>';}
@@ -1213,7 +1213,7 @@ function kpi(rows,k){const L=[].concat(k).flatMap(q=>rows.map(x=>x[q])).filter(m
 function bkInd(r){
   // por booking: cargado a tiempo (desde el correo) y documentos a tiempo; plazos vencidos por responsable
   const now=Date.now();return bksEn(r).map(b=>{const imp=isImpo(b),mail=(b.carga||{}).mailAt,cargado=b.createdAt||b.publishedAt;
-    const ats=docL(b).map(x=>docRec(b,x[0])),comp=ats.every(Boolean),cuando=comp?Math.max(...ats.map(v=>docAt(v)||cargado||0)):null,lim=b.pickTo;
+    const ats=docL(b).map(x=>docRec(b,x[0])),comp=ats.every(Boolean),cuando=comp?Math.max(...ats.map(v=>docAt(v)||cargado||0)):null,lim=isImpo(b)?b.pickTo:corteDoc(b);
     return {b:b,carga:{ev:!!(mail&&cargado),ok:!!(mail&&cargado&&cargado-mail<=60*MIN),min:mail&&cargado?Math.max(0,(cargado-mail)/MIN):null},
       doc:{ev:comp||now>lim,ok:comp&&cuando<=lim,at:cuando,lim:lim},venc:Object.keys(b.venc||{})};});
 }
@@ -1446,7 +1446,8 @@ function newBooking(tipo){
   '<form class="sh-b form" id="nbForm" data-tipo="expo" novalidate>'+tabs+orig+
   '<fieldset><legend>Ventanas</legend><div class="fgrid">'+
    '<label class="f"><span class="flbl">Retiro vacío desde</span><input class="fin" type="datetime-local" id="pf" required value="'+toLocalInput(base)+'"></label>'+
-   '<label class="f"><span class="flbl">Retiro vacío hasta · corte documental</span><input class="fin" type="datetime-local" id="pt" required value="'+toLocalInput(base+29*HOUR)+'"></label>'+
+   '<label class="f"><span class="flbl">Retiro vacío hasta · pases</span><input class="fin" type="datetime-local" id="pt" required value="'+toLocalInput(base+29*HOUR)+'"></label>'+
+   '<label class="f"><span class="flbl">Corte documental · documentos y sello (si se deja vacío, el fin del retiro)</span><input class="fin" type="datetime-local" id="dcf"></label>'+
    '<label class="f"><span class="flbl">Entrega lleno desde</span><input class="fin" type="datetime-local" id="df" required value="'+toLocalInput(base+95*HOUR)+'"></label>'+
    '<label class="f"><span class="flbl">Entrega lleno hasta · corte físico</span><input class="fin" type="datetime-local" id="dt" required value="'+toLocalInput(base+107*HOUR)+'"></label>'+
    '<label class="f"><span class="flbl">Patio de retiro</span><select class="fin" id="pl">'+PICK.map(p=>'<option>'+esc(p)+'</option>').join('')+'</select></label>'+
@@ -1477,7 +1478,9 @@ async function submitNew(){
   if(!(pt>pf)){err.textContent=imp?'El último día libre debe ser posterior a la disponibilidad en puerto.':'El fin del retiro de vacío debe ser posterior al inicio.';return;}
   if(!(dt>df)){err.textContent=imp?'El límite de devolución debe ser posterior al inicio.':'El fin de la entrega lleno debe ser posterior al inicio.';return;}
   if(df<pf){err.textContent=imp?'La devolución no puede empezar antes del retiro en puerto.':'La entrega lleno no puede empezar antes del retiro de vacío.';return;}
-  if(!imp&&pt>dt){err.textContent='El corte documental (retiro de vacío hasta) no puede ser después del corte físico (entrega lleno hasta).';return;}
+  const dcf=!imp&&document.getElementById('dcf')&&v('dcf')?new Date(v('dcf')).getTime():null;
+  if(!imp&&pt>dt){err.textContent='El retiro de vacío no puede terminar después del corte físico (entrega lleno hasta).';return;}
+  if(dcf&&(dcf>dt||dcf<pf)){err.textContent='El corte documental tiene que quedar entre el inicio del retiro de vacío y el corte físico.';return;}
   const nums=imp?v('cnums').split(/\n+/).map(x=>x.trim().toUpperCase()).filter(Boolean):[];
   if(nums.length>qty){err.textContent='Hay '+nums.length+' números de contenedor para una cantidad de '+qty+'.';return;}
   const co=!!document.getElementById('ncli'),mail=co?(document.getElementById('nmail').files||[])[0]:null,mailAt=co?new Date(v('nmailAt')).getTime():null;
@@ -1490,7 +1493,7 @@ async function submitNew(){
   if(big){err.textContent=big.name+' pesa más de '+MAX_MB+' MB.';return;}
   const skus=imp?[]:Array.from(document.querySelectorAll('#skus .skurow')).map(r=>{const i=r.querySelectorAll('input');return {sku:i[0].value.trim(),d:i[1].value.trim(),q:parseInt(i[2].value,10)||0};}).filter(x=>x.sku||x.d);
   const s=state.settings, nav=v('nv');
-  const b={id:uid('b'),clientId:co?v('ncli'):(ui.client||'k1'),ref:ref,naviera:nav,size:v('sz'),qty:qty,pickFrom:pf,pickTo:pt,pickLoc:v('pl'),delFrom:df,delTo:dt,delLoc:v('dl'),docs:files.map(f=>f.name),cargo:imp?{desc:v('cd'),bultos:parseInt(v('bx'),10)||null,notes:v('cn'),skus:[]}:{desc:v('cd'),skus:skus,notes:v('cn')},createdAt:Date.now(),publishedAt:Date.now(),mode:s.mode,directTo:s.mode==='directo'?s.preferred:null,hidden:[],declines:[],containers:mkContainers(qty,'publicado',null,nav)};
+  const b={id:uid('b'),clientId:co?v('ncli'):(ui.client||'k1'),ref:ref,naviera:nav,size:v('sz'),qty:qty,pickFrom:pf,pickTo:pt,docTo:dcf||null,pickLoc:v('pl'),delFrom:df,delTo:dt,delLoc:v('dl'),docs:files.map(f=>f.name),cargo:imp?{desc:v('cd'),bultos:parseInt(v('bx'),10)||null,notes:v('cn'),skus:[]}:{desc:v('cd'),skus:skus,notes:v('cn')},createdAt:Date.now(),publishedAt:Date.now(),mode:s.mode,directTo:s.mode==='directo'?s.preferred:null,hidden:[],declines:[],containers:mkContainers(qty,'publicado',null,nav)};
   if(imp){b.tipo='impo';b.aduana={resp:v('adr'),bl:null,lev:null};b.containers.forEach((c,i)=>{if(nums[i])c.number=nums[i];});}
   b.containers.forEach(c=>stamp(c,'publicado',b.publishedAt));
   b.dchk={};if(!imp&&bkPdf)b.dchk.bkg={at:Date.now(),by:ui.role,u:ui.user,file:bkPdf.name};
@@ -2993,7 +2996,9 @@ const plz=k=>{const v=(state.settings.auto||{})[k],x=v===undefined?PLZ_DEF[k]:v;
 // La carga en bodega vence entre ambos cortes: el margen configurado antes del corte físico (24 h, mínimo 12),
 // y si los cortes están más juntos que el margen, a mitad de camino entre los dos (nunca antes del corte documental).
 const datFalta=c=>[!c.number&&'contenedor',!(c.tara>0)&&'tara',!c.seal&&'sello'].filter(Boolean);
-const cargaHasta=b=>{const m=plz('margenCarga')*HOUR,gap=b.delTo-b.pickTo;return gap>=m?b.delTo-m:b.pickTo+Math.max(0,gap)/2;},retHasta=b=>b.pickTo;
+// corte documental: lo da el cliente o la naviera (docTo); si no lo dio aparte, es el fin del retiro de vacío
+const corteDoc=b=>b.docTo||b.pickTo;
+const cargaHasta=b=>{const m=plz('margenCarga')*HOUR,cd=corteDoc(b),gap=b.delTo-cd;return gap>=m?b.delTo-m:cd+Math.max(0,gap)/2;},retHasta=b=>b.pickTo;
 function limites(b,cs){
   cs=cs||b.containers;const imp=isImpo(b),I=c=>IDX[c.status],now=Date.now();
   const L=imp?[
@@ -3002,12 +3007,12 @@ function limites(b,cs){
     {k:'dev',l:'Retención libre',paso:'Devolución de vacío',own:'transportista',to:b.delTo,f:c=>I(c)<IDX.devuelto},
     {k:'doc',l:'Documentos',paso:'Documentos completos',own:'doc',to:b.pickTo,f:c=>docFalta(b).length>0&&I(c)<IDX.retiro}]:[
     // tiempos encadenados: corte documental (retiro de vacío y sello) ≤ carga en bodega ≤ corte físico (entrega del lleno)
-    {k:'ret',l:'Retiro de vacío',paso:'Retiro de vacío · corte documental',own:'transportista',to:retHasta(b),f:c=>I(c)<IDX.retiro},
+    {k:'ret',l:'Retiro de vacío',paso:'Retiro de vacío'+(b.docTo?' · pases':' · corte documental'),own:'transportista',to:retHasta(b),f:c=>I(c)<IDX.retiro},
     {k:'car',l:'Carga en bodega',paso:'Carga y sello',own:'bodega',to:cargaHasta(b),f:c=>I(c)<IDX.bodega},
     {k:'ent',l:'Entrega lleno',paso:'Entrega en puerto · corte físico',own:'transportista',to:b.delTo,f:c=>I(c)<IDX.entregado},
     // contenedor, tara y sello son los datos del corte documental: hacen falta 12 h antes (configurable) y sí cuentan en el semáforo
-    {k:'dat',l:'Contenedor, tara y sello',paso:'Datos del corte documental',own:'dat',to:b.pickTo-plz('margenDatos')*HOUR,f:c=>I(c)<IDX.transito&&!!datFalta(c).length},
-    {k:'doc',l:'Documentos',paso:'Documentos completos · corte documental',own:'doc',to:b.pickTo,f:c=>docFalta(b).length>0&&I(c)<IDX.transito}];
+    {k:'dat',l:'Contenedor, tara y sello',paso:'Datos del corte documental',own:'dat',to:corteDoc(b)-plz('margenDatos')*HOUR,f:c=>I(c)<IDX.transito&&!!datFalta(c).length},
+    {k:'doc',l:'Documentos',paso:'Documentos completos · corte documental',own:'doc',to:corteDoc(b),f:c=>docFalta(b).length>0&&I(c)<IDX.transito}];
   return L.map(m=>{m.cs=cs.filter(m.f);m.pend=m.cs.length;const left=m.to-now;
     m.lv=!m.pend?'done':left<0?'bad':left<=plz('riesgoH')*HOUR?'warn':left<=plz('avisoH')*HOUR?'info':'ok';
     const d=Math.max(1,Math.ceil(-left/DAY));
