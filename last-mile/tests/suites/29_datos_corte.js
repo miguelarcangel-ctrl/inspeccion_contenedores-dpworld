@@ -14,12 +14,17 @@ module.exports={nombre:'Contenedor, tara y sello',async run({ok,L}){
   await prep(10,true);x=await card();ok(!/\bbad\b/.test(x.c)&&!/Faltan contenedor/.test(x.t),'con número, tara y sello el booking sale del rojo');
   // registro en la tabla
   await prep(10,false);await L.act(p,'detail',{id:'dX'});
-  const put=(sel,i,v)=>p.evaluate(([s,i,v])=>{const e=document.querySelectorAll('#sheet '+s)[i];e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));},[sel,i,v]);
   const c1=async()=>{await p.waitForTimeout(150);return (await L.st(p)).bookings[0].containers[0];};
-  await put('input.cn-tara',0,'50');ok(!(await c1()).tara,'una tara fuera de rango no se guarda');
-  await put('input.cn-tara',0,'3750');ok((await c1()).tara===3750,'la tara se guarda en kg');
-  await put('input.cn-sello',0,'ml-123456');ok((await c1()).seal==='ML-123456','el sello se guarda en mayúsculas');
-  ok((await L.st(p)).log.some(l=>/registró la tara 3750 kg/.test(l.t))&&(await L.st(p)).log.some(l=>/registró el sello ML-123456/.test(l.t)),'tara y sello quedan en la bitácora');
+  const editar=async(t,se)=>{await p.click('#sheet tbody tr:first-child [data-act="cnEdit"]');if(t!==null)await p.fill('#sheet input.cn-tara',t);if(se!==null)await p.fill('#sheet input.cn-sello',se);await p.click('#sheet [data-act="cnSave"]');};
+  ok(await p.evaluate(()=>{const e=document.querySelector('#sheet tbody tr:first-child');return /Sin tara/.test(e.textContent)&&!e.querySelector('input');}),'sin editar, la fila muestra «Sin tara» y no tiene campos abiertos');
+  await editar('50',null);ok(!(await c1()).tara,'una tara fuera de rango no se guarda');
+  await p.click('#sheet [data-act="cnEdit"][data-c=""]').catch(()=>{});
+  await editar('3750','ml-123456');const c=await c1();ok(c.tara===3750,'la tara se guarda en kg');ok(c.seal==='ML-123456','el sello se guarda en mayúsculas');
+  ok(await p.evaluate(()=>/Tara 3[.,\s]?750 kg/.test(document.querySelector('#sheet tbody tr:first-child').textContent)&&/ML-123456/.test(document.querySelector('#sheet tbody tr:first-child').textContent)),'después de guardar, la fila muestra la tara y el sello');
+  ok((await L.st(p)).log.some(l=>/registró tara 3750 kg, sello ML-123456/.test(l.t)),'tara y sello quedan en la bitácora');
+  // reporte del booking
+  const dl=p.waitForEvent('download');await p.click('#sheet [data-act="bkRep"]');const d=await dl,txt=require('fs').readFileSync(await d.path(),'utf8');
+  ok(/Ruter_Booking_DATOS/.test(d.suggestedFilename())&&/Contenedores/.test(txt)&&/Tara \(kg\)/.test(txt)&&/ML-123456/.test(txt)&&/Plazos/.test(txt)&&/Historial de estados/.test(txt)&&/Bitácora/.test(txt),'«Exportar reporte» baja el booking con contenedores, tara, sello, plazos, historial y bitácora');
   await L.act(p,'close');
   ok(!p.errs.length,'sin errores JS '+p.errs.join(' | '));
   await browser.close();

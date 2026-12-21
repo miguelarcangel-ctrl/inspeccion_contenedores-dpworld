@@ -41,12 +41,15 @@ module.exports={nombre:'Semáforo y detalle del booking',async run({ok,L}){
   ok(await p.evaluate(()=>{const tr=document.querySelector('#sheet table.t tbody tr');if(!tr)return false;const td=tr.children[2],sel=td.querySelector('select[id^="be-"]');
     return sel&&sel.value==='cargando'&&td.querySelector('[data-act="bodEst"]')&&document.querySelectorAll('#sheet select[id^="be-"]').length===1;}),'el estado en bodega se edita en la misma columna Estado, no en una columna aparte');
   // número del contenedor: se escribe en la tabla, se valida y no se repite
-  const setNum=(i,v)=>p.evaluate(([i,v])=>{const x=document.querySelectorAll('#sheet input.cn-num')[i];x.value=v;x.dispatchEvent(new Event('change',{bubbles:true}));},[i,v]);
+  // número, tara y sello se ven como texto; el lápiz abre la edición y el disquete guarda
+  ok(await p.evaluate(()=>!document.querySelector('#sheet input.cn-num')&&document.querySelectorAll('#sheet [data-act="cnEdit"]').length===1),'sin editar, el número se ve como texto con un lápiz para editar');
+  const setNum=async(i,v)=>{if(!await L.hay(p,'#sheet input.cn-num'))await p.click('#sheet [data-act="cnEdit"]');await p.fill('#sheet input.cn-num',v);await p.click('#sheet [data-act="cnSave"]');};
   const numDe=async()=>{await p.waitForTimeout(150);return (await L.st(p)).bookings.find(b=>b.id==='sH').containers.find(c=>c.id==='h1').number;};
   await setNum(0,'abc');ok(await numDe()==='TSTU0000001','un número mal escrito no se guarda');
   await setNum(0,'TSTU0000002');ok(await numDe()==='TSTU0000001','un número que ya usa otro contenedor abierto no se guarda');
   await setNum(0,'mrku 642135-6');ok(await numDe()==='MRKU6421356','el número se guarda en mayúsculas y sin espacios ni guiones');
-  ok((await L.st(p)).log.some(l=>/registró el número|cambió el número/.test(l.t)),'el cambio de número queda en la bitácora');
+  ok(await p.evaluate(()=>!document.querySelector('#sheet input.cn-num')),'al guardar con el disquete, la fila vuelve a quedar como texto');
+  ok((await L.st(p)).log.some(l=>/registró número/.test(l.t)),'el cambio de número queda en la bitácora');
   await L.act(p,'close');await L.act(p,'detail',{id:'sC'});
   ok(/Sin transportista/.test(await p.evaluate(()=>document.getElementById('sheet').textContent))&&await p.evaluate(()=>document.querySelectorAll('#sheet select[data-act="reassign"]').length===2),'sin cubrir: dice «Sin transportista» y deja elegir transportista');
   // el cliente no ve la corrección ni los transportistas
