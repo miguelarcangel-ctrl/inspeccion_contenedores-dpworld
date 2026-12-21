@@ -25,6 +25,12 @@ module.exports={nombre:'Tiempos encadenados',async run({ok,L}){
   // cortes a 10 h uno del otro: la carga queda a mitad de camino, nunca antes del corte documental
   await prep(null,2*D,2*D+10*H);rs=await plazos();
   ok(fila(rs,/Carga en bodega/).includes(await f(T0+2*D+5*H)),'con los cortes muy juntos, la carga vence entre el corte documental y el físico');
+  // corte documental aparte (p. ej. pases hasta el 24, documentación hasta el 28): documentos, datos y carga se miden desde él
+  await L.mod(p,`const b=state.bookings[0];b.pickTo=ARG.t+2*DAY;b.docTo=ARG.t+3*DAY;b.delTo=ARG.t+5*DAY;delete state.settings.auto.margenCarga;`,{t:T0});rs=await plazos();
+  ok(fila(rs,/Retiro de vacío/).includes(await f(T0+2*D))&&/pases/.test(fila(rs,/Retiro de vacío/)),'con corte documental aparte, el retiro de vacío vence al fin de los pases');
+  ok(fila(rs,/Documentos/).includes(await f(T0+3*D)),'los documentos vencen en el corte documental dado aparte');
+  ok(fila(rs,/Contenedor, tara y sello/).includes(await f(T0+3*D-12*H)),'contenedor, tara y sello hacen falta 12 h antes del corte documental dado aparte');
+  ok(fila(rs,/Carga en bodega/).includes(await f(T0+4*D)),'la carga sigue venciendo 24 h antes del corte físico');
   ok(!p.errs.length,'sin errores JS '+p.errs.join(' | '));
   await browser.close();
 }};
