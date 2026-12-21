@@ -2051,8 +2051,8 @@ function tramosHtml(b){
   // un solo estado por contenedor: antes de retirarse, el de la asignación; después, dónde está (con el estado en bodega)
   const st=c=>{const lg=lugar(b,c),bd=c.bod||{};
     if(IDX[c.status]<IDX.asignado)return r==='cliente'?'<span class="cli-badge wait">Programando</span>':'<b>'+esc(c.status==='publicado'?'Sin transportista':'Por aprobar')+'</b>';
-    if(lg==='bodega'&&(r==='bodega'||ops))return '<b>'+esc(L[lg])+'</b>'+(bd.estado?'<span class="muted" style="display:block;font-size:12px">desde '+h(bd.desde)+'</span>':'')+'<div style="margin-top:6px">'+bodCtl(c,bd)+'</div>';
-    return '<b>'+esc(L[lg])+'</b>'+(lg==='bodega'&&bd.estado?'<span class="muted" style="display:block;font-size:12px">'+esc(bodLbl(b,bd.estado))+' · desde '+h(bd.desde)+(bd.motivo?' · '+esc(bd.motivo):'')+'</span>':'');};
+    if(lg==='bodega'&&(r==='bodega'||ops))return '<b>'+esc(L[lg])+'</b>'+(c.rampa?'<span class="tag" style="margin-left:6px">Rampa '+esc(c.rampa)+'</span>':'')+(bd.estado?'<span class="muted" style="display:block;font-size:12px">desde '+h(bd.desde)+'</span>':'')+'<div style="margin-top:6px">'+bodCtl(c,bd)+'</div>';
+    return '<b>'+esc(L[lg])+'</b>'+(lg==='bodega'&&c.rampa?'<span class="tag" style="margin-left:6px">Rampa '+esc(c.rampa)+'</span>':'')+(lg==='bodega'&&bd.estado?'<span class="muted" style="display:block;font-size:12px">'+esc(bodLbl(b,bd.estado))+' · desde '+h(bd.desde)+(bd.motivo?' · '+esc(bd.motivo):'')+'</span>':'');};
   const car=c=>IDX[c.status]<=IDX.asignado?'<select data-act="reassign" data-b="'+b.id+'" data-c="'+c.id+'" aria-label="Transportista"><option value="">— Sin asignar —</option>'+CARRIERS.filter(k=>k.active!==false||k.id===c.carrierId).map(k=>'<option value="'+k.id+'"'+(k.id===c.carrierId?' selected':'')+'>'+esc(k.name)+'</option>').join('')+'</select>':esc(CN[c.carrierId]||'—');
   // número del contenedor: operaciones y el transportista dueño lo escriben aquí (ISO: 4 letras + 7 dígitos)
   const edita=c=>(ops||r==='transportista'&&c.carrierId===ui.carrier)&&c.status!=='publicado'&&IDX[c.status]<IDX.devuelto;
