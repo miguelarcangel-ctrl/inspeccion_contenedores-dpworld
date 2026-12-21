@@ -1171,3 +1171,8 @@ main.lm-main{padding-block:18px 56px}
 .lm details.fix summary{cursor:pointer;color:var(--t3,#7a8a90);text-decoration:underline;text-underline-offset:3px;list-style:none}
 .lm details.fix summary::-webkit-details-marker{display:none}
 .lm details.fix[open] summary{margin-bottom:6px}
+/* edición de contenedor, tara y sello: lápiz para abrir, disquete para guardar */
+.lm .ico-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:8px;border:1px solid var(--line,#d4dde0);background:transparent;color:inherit;cursor:pointer;vertical-align:middle;font-size:16px;line-height:1}
+.lm .ico-btn:hover{border-color:#14707e;color:#14707e}
+.lm .ico-btn.ok{background:#14707e;border-color:#14707e;color:#fff}
+.lm .cn-ed{display:flex;flex-direction:column;gap:6px;min-width:150px;max-width:180px}
