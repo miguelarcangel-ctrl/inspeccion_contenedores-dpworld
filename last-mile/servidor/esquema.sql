@@ -610,13 +610,29 @@ begin
   return public.lm_aplicar(s, p_cambios - 'log', false);
 end $$;
 
+-- Cada usuario con contraseña cambia la suya: pide la actual (choferes y personal de bodega entran con cédula)
+create or replace function public.lm_cambiar_clave(p_token uuid, p_key text, p_actual text, p_nueva text) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare s public.lm_sesiones; us public.lm_usuarios;
+begin
+  s := public.lm_ses(p_token, p_key);
+  select * into us from public.lm_usuarios where key=p_key and u=s.quien and activo;
+  if us.u is null or s.rol in ('chofer','bodegaop') then raise exception 'SIN_CLAVE' using errcode='28000'; end if;
+  if us.pass_hash is null or us.pass_hash <> extensions.crypt(coalesce(p_actual,''), us.pass_hash) then
+    perform pg_sleep(0.5); raise exception 'CLAVE_ACTUAL' using errcode='28000';
+  end if;
+  if length(coalesce(p_nueva,''))<6 then raise exception 'CLAVE_CORTA' using errcode='22023'; end if;
+  update public.lm_usuarios set pass_hash=extensions.crypt(p_nueva, extensions.gen_salt('bf')) where key=p_key and u=us.u;
+  return jsonb_build_object('ok',true);
+end $$;
+
 -- Permisos: solo las funciones públicas se pueden llamar desde la app
 do $$ declare f record; begin
   for f in select p.oid::regprocedure sig, p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
            where n.nspname='public' and p.proname like 'lm\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('lm_login','lm_login_chofer','lm_login_bodega','lm_bodega_publica','lm_salir','lm_guardar','lm_cambios',
-                     'lm_avisos_leidos','lm_push_alta','lm_push_baja','lm_sembrar','lm_reiniciar') then
+                     'lm_avisos_leidos','lm_push_alta','lm_push_baja','lm_sembrar','lm_reiniciar','lm_cambiar_clave') then
       execute format('grant execute on function %s to anon, authenticated', f.sig);
     end if;
   end loop;
