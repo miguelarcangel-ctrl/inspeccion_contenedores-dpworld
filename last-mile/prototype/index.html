@@ -1399,7 +1399,7 @@ function detail(id){
   const isAdmin=OPS(r);
   const body='<div class="sh-h"><div><span class="flbl">'+(r==='cliente'?'Transportista: DP World':'Booking')+'</span><h3 class="mtitle">'+esc(b.ref)+'</h3></div><span class="row" style="gap:8px"><button type="button" class="btn-p btn-navy inl" data-act="bkRep" data-id="'+b.id+'">Exportar reporte</button><button class="mclose" data-act="close" aria-label="Cerrar">×</button></span></div>'+
   '<div class="sh-b"><div class="bk" style="box-shadow:none">'+windows(b)+'<div class="bk-main">'+idRow(b,stagePill(b,r))+cargaHtml(b)+bar(b)+'<div><span class="flbl">Documentos</span>'+docsHtml(b)+'</div></div></div>'+
-  (r!=='transportista'?cargoHtml(b):'')+tramosHtml(b)+(isAdmin?(()=>{const by={};b.containers.forEach(c=>{if(c.carrierId&&(c.status==='asignado'||c.status==='confirmado'))by[c.carrierId]=(by[c.carrierId]||0)+1;});const k=Object.keys(by);
+  (r!=='transportista'?cargoHtml(b):'')+(!isImpo(b)&&(isAdmin||r==='cliente')?sellosHtml(b):'')+tramosHtml(b)+(isAdmin?(()=>{const by={};b.containers.forEach(c=>{if(c.carrierId&&(c.status==='asignado'||c.status==='confirmado'))by[c.carrierId]=(by[c.carrierId]||0)+1;});const k=Object.keys(by);
      return k.length?'<div class="row"><span class="flbl">Transportistas con contenedores sin retirar</span>'+k.map(id=>'<button class="btn-p btn-red inl" data-act="reasign" data-b="'+b.id+'" data-c="'+id+'">Cancelar / reasignar · '+esc(CN[id])+' ('+by[id]+')</button>').join('')+'</div>':'';})()+'<p class="muted" style="margin:0;font-size:13px">Puedes dividir el booking por contenedor (columna Transportista) y corregir cualquier estado con «Corregir estado».</p>':'')+'</div>';
   openModal(body,false);
 }
@@ -2090,6 +2090,41 @@ function cnSave(bid,cid){
   const old=c.number;c.number=n;c.tara=ta||null;c.seal=se||'';
   log(quien()+' registró '+cam.join(', ')+' · '+b.ref+' #'+c.seq,[n||old]);commit();toast('Guardado: '+cam.join(', ')+'.');
 }
+function sellosHtml(b){
+  const L=b.sellos||[],lib=sellosLib(b),r=ui.role,dueno=c=>b.containers.find(x=>(x.seal||'').toUpperCase()===c),
+    sin=b.containers.filter(c=>!c.seal&&IDX[c.status]<IDX.transito);
+  const chips=L.length?'<div class="row" style="gap:6px;flex-wrap:wrap">'+L.map(x=>{const c=dueno(x.s);return '<span class="tag sl-chip'+(c?' on':'')+'"><b class="mono">'+esc(x.s)+'</b> · '+(c?'#'+c.seq+(c.number?' '+esc(c.number):''):'libre')+
+    (!c?' <button type="button" class="ico-btn" data-act="slQuitar" data-b="'+b.id+'" data-s="'+esc(x.s)+'" aria-label="Quitar el sello '+esc(x.s)+'" title="Quitar">×</button>':'')+'</span>';}).join('')+'</div>':'<p class="muted" style="margin:0">Todavía no hay sellos cargados.</p>';
+  const asig=lib.length&&sin.length?'<div class="tw"><table class="t" style="min-width:0"><thead><tr><th>#</th><th>Contenedor</th><th>Sello</th></tr></thead><tbody>'+sin.map(c=>'<tr><td class="num">'+c.seq+'</td><td class="mono">'+(esc(c.number)||'<span class="muted">Por asignar</span>')+'</td><td><select class="fin sl-sel" data-c="'+c.id+'" aria-label="Sello para el contenedor '+c.seq+'"><option value="">—</option>'+lib.map(x=>'<option>'+esc(x.s)+'</option>').join('')+'</select></td></tr>').join('')+
+    '</tbody></table></div><button type="button" class="btn-p btn-green inl" data-act="slAsig" data-b="'+b.id+'">Guardar asignación</button>':'';
+  return '<div class="sec sl-sec"><div class="psect-hdr"><h2 class="psect-title">Sellos del booking</h2><span class="psect-cnt">'+lib.length+' libres de '+L.length+'</span></div>'+chips+
+    '<div class="row" style="gap:8px;margin-top:10px"><input class="fin mono" id="sl-add" placeholder="Sellos separados por coma o espacio" style="max-width:340px"><button type="button" class="btn-p btn-navy inl" data-act="slAdd" data-b="'+b.id+'">Cargar sellos</button></div>'+
+    (asig?'<span class="flbl" style="margin-top:12px;display:block">'+(r==='cliente'?'Indica qué sello va en cada contenedor':'Asignar según indique el cliente')+'</span>'+asig:'')+
+    '<p class="muted" style="margin:8px 0 0;font-size:13px">Quien tenga primero los sellos los carga aquí. El cliente decide qué sello va en cada contenedor; coordinación puede asignarlos según su indicación. Si en rampa se coloca un sello de esta lista, queda asignado a ese contenedor.</p></div>';
+}
+function slAdd(bid){
+  const b=B(bid),e=document.getElementById('sl-add');if(!b||!e)return;const ya=new Set((b.sellos||[]).map(x=>x.s).concat(b.containers.map(c=>(c.seal||'').toUpperCase()).filter(Boolean)));
+  const nuevos=[...new Set(e.value.toUpperCase().split(/[\s,;]+/).map(x=>x.replace(/[^A-Z0-9-]/g,'')).filter(Boolean))].filter(x=>!ya.has(x));
+  if(!nuevos.length)return toast('Escribe sellos nuevos (los repetidos no se cargan).',true);
+  b.sellos=(b.sellos||[]).concat(nuevos.map(x=>({s:x,by:ui.user||ui.role,at:Date.now()})));
+  log(quien()+' cargó '+nuevos.length+' sello'+(nuevos.length>1?'s':'')+' al booking '+b.ref+': '+nuevos.join(', '));
+  if(ui.role==='cliente')notify(['coord','admin'],'Sellos recibidos',b.ref+' · '+nuevos.length+' sellos cargados por el cliente',b.id);
+  else notify([cli(b)],'Sellos cargados · asígnalos',b.ref+' · '+nuevos.length+' sellos: indica cuál va en cada contenedor',b.id);
+  commit();toast(nuevos.length+' sello'+(nuevos.length>1?'s cargados':' cargado')+'.');
+}
+function slQuitar(bid,sl){
+  const b=B(bid);if(!b||!sellosLib(b).some(x=>x.s===sl))return;b.sellos=(b.sellos||[]).filter(x=>x.s!==sl);
+  log(quien()+' quitó el sello '+sl+' del booking '+b.ref);commit();toast('Sello '+sl+' quitado.');
+}
+function slAsig(bid){
+  const b=B(bid);if(!b)return;const lib=new Set(sellosLib(b).map(x=>x.s)),sel=[...document.querySelectorAll('#sheet select.sl-sel')].filter(x=>x.value),vistos=new Set();
+  if(!sel.length)return toast('Elige el sello de al menos un contenedor.',true);
+  for(const x of sel){if(vistos.has(x.value))return toast('El sello '+x.value+' está elegido para dos contenedores.',true);if(!lib.has(x.value))return toast('El sello '+x.value+' ya no está libre.',true);vistos.add(x.value);}
+  const hechos=sel.map(x=>{const c=b.containers.find(y=>y.id===x.dataset.c);c.seal=x.value;return '#'+c.seq+(c.number?' '+c.number:'')+' → '+x.value;});
+  log(quien()+' asignó sellos · '+b.ref+' · '+hechos.join(', '),sel.map(x=>(b.containers.find(y=>y.id===x.dataset.c)||{}).number));
+  notify(ui.role==='cliente'?['coord','admin']:[cli(b)],'Sellos asignados',b.ref+' · '+hechos.join(', '),b.id);
+  commit();toast('Asignación guardada: '+hechos.length+' contenedor'+(hechos.length>1?'es':'')+'.');
+}
 /* reporte del booking en Excel: datos, contenedores con estados, plazos, historial y bitácora */
 async function bkReporte(id){
   const b=B(id),imp=isImpo(b),r=ui.role,ops=OPS(r),cs=b.containers,L=LUGAR_L(b),f=t=>t?fx(t):'';
@@ -2102,7 +2137,8 @@ async function bkReporte(id){
   const hPl=[['Plazo','Paso','Responsable','Vence','Estado','Pendientes']].concat(limites(b).map(m=>[m.l,m.paso,plzOwn(m,r),f(m.to),{done:'Cumplido',bad:'Vencido',warn:'En riesgo',info:'Aviso',ok:'A tiempo'}[m.lv]||m.lv,m.pend]));
   const hHi=[['#','Contenedor','Estado','Fecha']].concat([].concat(...cs.map(c=>Object.keys(c.t||{}).sort((x,y)=>c.t[x]-c.t[y]).map(k=>[c.seq,c.number||'',lbl(b,k)||k,f(c.t[k])]))));
   const nums=cs.map(c=>c.number).filter(Boolean),hLg=[['Fecha','Quién','Acción']].concat((state.log||[]).filter(l=>(l.t||'').indexOf(b.ref)>=0||(l.refs||[]).some(x=>nums.indexOf(x)>=0)).map(l=>[f(l.at),l.u||'',l.t]));
-  const hojas=[['Booking',hBk],['Contenedores',hCn],['Plazos',hPl],['Historial de estados',hHi]].concat(ops?[['Bitácora',hLg]]:[]),name='Ruter_Booking_'+String(b.ref).replace(/\W+/g,'_')+'_'+fx(Date.now()).slice(0,10);
+  const hSl=[['Sello','Cargado por','Cuándo','Contenedor']].concat((b.sellos||[]).map(x=>{const c=cs.find(y=>(y.seal||'').toUpperCase()===x.s);return [x.s,x.by||'',f(x.at),c?'#'+c.seq+(c.number?' '+c.number:''):'Libre'];}));
+  const hojas=[['Booking',hBk],['Contenedores',hCn]].concat(imp?[]:[['Sellos',hSl]]).concat([['Plazos',hPl],['Historial de estados',hHi]]).concat(ops?[['Bitácora',hLg]]:[]),name='Ruter_Booking_'+String(b.ref).replace(/\W+/g,'_')+'_'+fx(Date.now()).slice(0,10);
   try{if(navigator.webdriver)throw 0;const X=await loadXLSX(),wb=X.utils.book_new();
     hojas.forEach(h=>{const ws=X.utils.aoa_to_sheet(h[1]);ws['!cols']=h[1].reduce((a,x)=>x.length>a.length?x:a,[]).map((_,i)=>({wch:i===0?22:18}));X.utils.book_append_sheet(wb,ws,h[0]);});
     bajar(new Blob([X.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),name+'.xlsx');toast('Reporte descargado: '+name+'.xlsx');
@@ -3036,6 +3072,8 @@ const plz=k=>{const v=(state.settings.auto||{})[k],x=v===undefined?PLZ_DEF[k]:v;
 // exportación: corte documental (pickTo) = fin del retiro de vacío y del sello; corte físico (delTo) = fin de la entrega del lleno.
 // La carga en bodega vence entre ambos cortes: el margen configurado antes del corte físico (24 h, mínimo 12),
 // y si los cortes están más juntos que el margen, a mitad de camino entre los dos (nunca antes del corte documental).
+// bolsa de sellos del booking: quien los tenga primero los carga; un sello queda asignado cuando un contenedor lo lleva
+const sellosLib=b=>(b.sellos||[]).filter(x=>!b.containers.some(c=>(c.seal||'').toUpperCase()===x.s));
 const datFalta=c=>[!c.number&&'contenedor',!(c.tara>0)&&'tara',!c.seal&&'sello'].filter(Boolean);
 // corte documental: lo da el cliente o la naviera (docTo); si no lo dio aparte, es el fin del retiro de vacío
 const corteDoc=b=>b.docTo||b.pickTo;
@@ -3057,7 +3095,7 @@ function limites(b,cs){
   return L.map(m=>{m.cs=cs.filter(m.f);m.pend=m.cs.length;const left=m.to-now;
     m.lv=!m.pend?'done':left<0?'bad':left<=plz('riesgoH')*HOUR?'warn':left<=plz('avisoH')*HOUR?'info':'ok';
     const d=Math.max(1,Math.ceil(-left/DAY));
-    m.txt=m.k==='dat'?'Faltan contenedor, tara o sello · '+m.pend+' cont. · '+(m.lv==='bad'?'venció ':'vence ')+rel(m.to):m.k==='doc'?(m.lv==='bad'?'Faltan documentos · venció '+rel(m.to):'Faltan '+docFalta(b).length+' documentos · vence '+rel(m.to)):m.lv==='bad'?(imp&&m.k==='ret'?'Almacenaje corriendo · '+d+' d':imp&&m.k==='dev'?'Retención corriendo · '+d+' d':m.l+' vencido '+rel(m.to)):m.l+' vence '+rel(m.to);
+    m.txt=m.k==='dat'&&m.cs.every(c=>datFalta(c).join()==='sello')&&sellosLib(b).length>=m.pend?'Sellos recibidos · falta asignarlos · '+m.pend+' cont. · '+(m.lv==='bad'?'venció ':'vence ')+rel(m.to):m.k==='dat'?'Faltan contenedor, tara o sello · '+m.pend+' cont. · '+(m.lv==='bad'?'venció ':'vence ')+rel(m.to):m.k==='doc'?(m.lv==='bad'?'Faltan documentos · venció '+rel(m.to):'Faltan '+docFalta(b).length+' documentos · vence '+rel(m.to)):m.lv==='bad'?(imp&&m.k==='ret'?'Almacenaje corriendo · '+d+' d':imp&&m.k==='dev'?'Retención corriendo · '+d+' d':m.l+' vencido '+rel(m.to)):m.l+' vence '+rel(m.to);
     return m;});
 }
 const plzOwn=(m,r)=>m.own==='dat'?(r==='cliente'?'Tú envías el sello':'Transportista y cliente · coordinación registra'):m.own==='doc'?(r==='cliente'?'Tú los envías':'Cliente envía · coordinación registra'):m.own==='bodega'?'Bodega':r==='cliente'?'DP World':'Transportista';
@@ -3377,6 +3415,9 @@ document.addEventListener('click',e=>{
    case 'detail':ov.dataset.detail=t.dataset.id;ui.cnEd=null;detail(t.dataset.id);break;
    case 'cnEdit':ui.cnEd=t.dataset.c||null;if(ov.dataset.detail)detail(ov.dataset.detail);{const e=ui.cnEd&&document.getElementById('cnN-'+ui.cnEd);if(e)e.focus();}break;
    case 'cnSave':cnSave(t.dataset.b,t.dataset.c);break;
+   case 'slAdd':slAdd(t.dataset.b);break;
+   case 'slQuitar':slQuitar(t.dataset.b,t.dataset.s);break;
+   case 'slAsig':slAsig(t.dataset.b);break;
    case 'bkRep':bkReporte(t.dataset.id);break;
    case 'kbOpen':ov.dataset.detail='kb:'+t.dataset.id;kbModal(t.dataset.id);break;
    case 'embOpen':ov.dataset.detail='em:'+t.dataset.id;embModal(t.dataset.id);break;

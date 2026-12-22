@@ -1176,3 +1176,7 @@ main.lm-main{padding-block:18px 56px}
 .lm .ico-btn:hover{border-color:#14707e;color:#14707e}
 .lm .ico-btn.ok{background:#14707e;border-color:#14707e;color:#fff}
 .lm .cn-ed{display:flex;flex-direction:column;gap:6px;min-width:150px;max-width:180px}
+/* bolsa de sellos del booking */
+.lm .sl-chip{display:inline-flex;align-items:center;gap:4px}
+.lm .sl-chip.on{background:rgba(47,179,128,.14);color:inherit}
+.lm .sl-chip .ico-btn{width:20px;height:20px;font-size:13px}
