@@ -31,7 +31,7 @@
   <div class="drawer-h"><div class="hdr-logo"><img src="assets/logo-crown.png" alt="Crown Logistic Investment"></div><div><div class="hdr-title">RUTER</div><div class="hdr-sub">Menú</div></div><button type="button" class="mclose" data-act="menuClose" aria-label="Cerrar menú">×</button></div>
   <div class="drawer-who" id="drawerWho"></div>
   <div class="drawer-items" id="drawerItems"></div>
-  <div class="drawer-items drawer-extra"><span class="drawer-lbl">Ayuda</span><button type="button" class="drawer-item" data-act="notif" id="drawerNotif"></button><button type="button" class="drawer-item" data-act="tutorial" id="drawerTut"><span>Ver tutorial</span></button><a class="drawer-item" id="drawerDemo" href="?demo" target="_blank" rel="noopener"><span>Ver demo</span></a></div>
+  <div class="drawer-items drawer-extra"><span class="drawer-lbl">Ayuda</span><button type="button" class="drawer-item" data-act="notif" id="drawerNotif"></button><button type="button" class="drawer-item" data-act="tutorial" id="drawerTut"><span>Ver tutorial</span></button><button type="button" class="drawer-item" data-act="clave" id="drawerClave"><span>Cambiar mi contraseña</span></button><a class="drawer-item" id="drawerDemo" href="?demo" target="_blank" rel="noopener"><span>Ver demo</span></a></div>
   <div class="drawer-f"><button type="button" class="link" data-act="reset">Reiniciar demo</button><button type="button" class="hdr-logout" data-act="logout">SALIR</button></div>
 </nav>
 <div class="flow gut"><ol id="flow"></ol></div>
@@ -633,6 +633,7 @@ const SRV=(()=>{
   return {on:on,key:on?C.key:'',cache:on?'dpw-lastmile-srv-'+C.key:'',get yo(){return yo;},get tok(){return tok;},get ultimo(){return ultimo;},get error(){return error;},
     entrar:entrar,salir:salir,arranque:arranque,estructura:estructura,programar:programar,sync:sync,reiniciar:reiniciar,subir:subir,bajar:bajar,pushAlta:pushAlta,
     aviso:(para,t,x,bk)=>{avQ.push({para:para,t:t,x:x,bk:bk||null});},
+    clave:(a,n)=>rpc('lm_cambiar_clave',{p_token:tok,p_key:C.key,p_actual:a,p_nueva:n}),
     leidos:ids=>{if(tok)rpc('lm_avisos_leidos',{p_token:tok,p_key:C.key,p_ids:ids||null}).catch(()=>{});},
     prueba:espera=>fn({accion:'prueba',espera:espera||0}),
     _filas:filas,_aplicar:aplicar};
@@ -781,6 +782,7 @@ function renderRoles(){
   bg.classList.toggle('has-badge',tot>0);bg.dataset.n=tot||'';
   nav.innerHTML=secs.length<2?'':secs.map(x=>'<button class="tab'+(ui.sec===x[0]?' active':'')+'" role="tab" aria-selected="'+(ui.sec===x[0])+'" data-act="sec" data-k="'+x[0]+'">'+x[1]+(badge[x[0]]?'<span class="badge">'+badge[x[0]]+'</span>':'')+'</button>').join('');
   document.getElementById('hdr-role').textContent=ui.role==='bodegaop'?bodNom()+' · '+((bodPers().find(x=>x.id===ui.bodPer)||{}).n||''):ui.role==='chofer'?'Chofer · '+((flota().choferes.find(x=>x.id===ui.chofer)||{}).n||''):ui.role==='transportista'?CN[ui.carrier]:ui.role==='cliente'?'Cliente · '+CL(ui.client).short:(USERS[ui.user]||{}).n||ui.role;
+  document.getElementById('drawerClave').hidden=ui.role==='chofer'||ui.role==='bodegaop';
   document.getElementById('drawerNotif').innerHTML='<span>Notificaciones</span>'+(avn?'<span class="badge">'+avn+'</span>':'')+'<span class="ntf-tag'+(pushOn()?' on':'')+'">'+(pushOn()?'Activas':'Activar')+'</span>';
   document.getElementById('drawerWho').innerHTML='<span class="flbl">Sesión</span><b>'+esc(document.getElementById('hdr-role').textContent)+'</b>';
   const steps=[['cliente','Booking cargado'],['coord','Chofer asignado'],['transportista','Retiro en puerto'],['bodega','Carga o descarga'],['coord','Chofer del tramo 2'],['transportista','Entrega en puerto'],['cliente','Cliente ve todo']];
@@ -2452,6 +2454,22 @@ function vConfig(){
    '<div class="abox inf"><div><b>Dar de baja</b> bloquea el acceso y lo saca de las asignaciones nuevas, pero conserva su historial y sus reportes. <b>Eliminar</b> solo se permite si no tiene historial. En la versión definitiva las contraseñas se guardan cifradas y cada usuario puede cambiar la suya; aquí el admin las edita para la demo.</div></div></div>';
   return h+'</section>';
 }
+/* Cambiar mi contraseña: cualquier usuario con contraseña, pidiendo la actual */
+function claveForm(){
+  const f=(k,l,ac)=>'<label class="f"><span class="flbl">'+l+'</span><input class="fin" id="'+k+'" type="password" autocomplete="'+ac+'"></label>';
+  openModal('<div class="sh-h"><div><span class="flbl">Usuario '+esc(ui.user||'')+'</span><h3 class="mtitle">Cambiar mi contraseña</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>'+
+   '<div class="sh-b form"><div class="fgrid">'+f('ck-a','Contraseña actual','current-password')+f('ck-n','Nueva contraseña · mínimo 6 caracteres','new-password')+f('ck-r','Repite la nueva contraseña','new-password')+'</div><div class="err" id="ck-err"></div></div>'+
+   '<div class="sh-f"><button class="btn-p btn-navy inl" data-act="close">Cancelar</button><button class="btn-p btn-green inl" data-act="claveSave">Guardar</button></div>',true);
+  setTimeout(()=>{const e=document.getElementById('ck-a');if(e)e.focus();},50);
+}
+async function claveSave(){
+  const v=k=>document.getElementById(k).value,a=v('ck-a'),n=v('ck-n'),err=t=>{document.getElementById('ck-err').textContent=t;};
+  if(!a)return err('Escribe tu contraseña actual.');if(n.length<6)return err('La nueva contraseña debe tener al menos 6 caracteres.');
+  if(n!==v('ck-r'))return err('Las dos contraseñas nuevas no coinciden.');if(n===a)return err('La nueva contraseña debe ser distinta de la actual.');
+  if(SRV.on){try{await SRV.clave(a,n);}catch(e){return err(e.cod==='CLAVE_ACTUAL'?'La contraseña actual no es correcta.':e.cod==='CLAVE_CORTA'?'La nueva contraseña debe tener al menos 6 caracteres.':'No se pudo cambiar. Revisa tu conexión e inténtalo de nuevo.');}}
+  else{const u=state.users.find(x=>x.u===ui.user);if(!u||u.pass!==a)return err('La contraseña actual no es correcta.');u.pass=n;save();}
+  closeModal();log(quien()+' cambió su contraseña');commit();toast('Contraseña cambiada. Úsala la próxima vez que entres.');
+}
 function cfgForm(kind,id){
   const x=id?cfgFind(kind,id):null,f=(k,l,v,t,a)=>'<label class="f"><span class="flbl">'+l+'</span><input class="fin" id="cf-'+k+'" type="'+(t||'text')+'" value="'+esc(v==null?'':v)+'"'+(a||'')+'></label>';
   let body;
@@ -3354,6 +3372,8 @@ document.addEventListener('click',e=>{
    case 'avAbrir':{const A=avLeer(),a=(A[ui.user]||[])[+t.dataset.i];if(!a)break;a.r=1;avGuardar(A);if(SRV.on&&a.id)SRV.leidos([a.id]);closeModal();renderRoles();
      if(a.bk&&B(a.bk)&&ui.role!=='chofer'&&ui.role!=='bodegaop')abrirBk(a.bk);break;}
    case 'tutorial':menu(false);tutIni();break;
+   case 'clave':menu(false);claveForm();break;
+   case 'claveSave':claveSave();break;
    case 'tutSig':tutPaso(_tour&&_tour.i===_tour.pasos.length-1?0:1,1);break;
    case 'tutAnt':tutPaso(-1);break;
    case 'tutSaltar':tutFin();break;
