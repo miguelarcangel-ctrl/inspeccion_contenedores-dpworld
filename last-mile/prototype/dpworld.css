@@ -1180,3 +1180,6 @@ main.lm-main{padding-block:18px 56px}
 .lm .sl-chip{display:inline-flex;align-items:center;gap:4px}
 .lm .sl-chip.on{background:rgba(47,179,128,.14);color:inherit}
 .lm .sl-chip .ico-btn{width:20px;height:20px;font-size:13px}
+/* booking cancelado: aviso rojo con motivo */
+.abox.bad{background:rgba(229,72,77,.08);border:1px solid rgba(229,72,77,.3);color:#e5484d}
+.cx-box div div{margin-top:4px;color:var(--txt,inherit)}

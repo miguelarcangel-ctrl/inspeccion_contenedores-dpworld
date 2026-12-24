@@ -35,6 +35,7 @@ Si `require('playwright')` no se encuentra, usar `NODE_PATH=/opt/node22/lib/node
 | 29 Contenedor, tara y sello | Exportación: número, tara y sello hacen falta 12 h antes del corte documental y cuentan en el semáforo; se ven como texto, se editan con el lápiz y se guardan con el disquete (validados y en bitácora); «Exportar reporte» baja el booking con contenedores, plazos, historial y bitácora. |
 | 30 Sellos del booking | Quien tenga primero los sellos (coordinación o el cliente) los carga al booking; quedan libres hasta que el cliente, o coordinación por su indicación, asigna uno por contenedor; sin duplicados, solo se quitan los libres, todo en bitácora. |
 | 31 Cambiar mi contraseña | Desde el menú, cada usuario con contraseña cambia la suya pidiendo la actual (mínimo 6 caracteres, repetida igual); la anterior deja de servir y queda en bitácora. En el servidor, `lm_cambiar_clave`. |
+| 32 Cancelar booking | Coordinación cancela un booking (o el cliente sus contenedores) con motivo obligatorio, detalle y quién lo pidió; sale de la operación y queda con su motivo en el detalle, la bitácora, el reporte del booking e Indicadores (sección y hoja Cancelaciones). |
 
 Cómo están hechas: el script de la app vive dentro de una IIFE, así que las pruebas actúan como un usuario (botones con `data-act`, campos del formulario) y leen o preparan datos en `localStorage` (`lib.js`: `act`, `st`, `mod`). Cada tarea nueva del plan agrega su grupo aquí y todo debe quedar en verde antes de fusionar.
 

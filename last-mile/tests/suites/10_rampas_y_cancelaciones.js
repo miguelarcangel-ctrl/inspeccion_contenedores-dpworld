@@ -19,7 +19,7 @@ module.exports={nombre:'Rampas, reasignar y cancelar',async run({browser,ok,L}){
   ok((s.incid||[]).some(i=>i.bookingId===b2),'queda la incidencia');
   await L.salir(p);await L.login(p,'cernac');
   await L.mod(p,`const b=state.bookings.find(x=>x.clientId==='k1'&&x.containers.some(c=>['publicado','confirmado','asignado'].includes(c.status)));state._c=[b.id,b.qty];`);
-  s=await L.st(p);const [b3,q]=s._c;await L.act(p,'cliCancel',{id:b3});await p.fill('#kx-n','1');await L.act(p,'cliCancelDo',{id:b3});
+  s=await L.st(p);const [b3,q]=s._c;await L.act(p,'cliCancel',{id:b3});await p.fill('#kx-n','1');await p.selectOption('#kx-m','Reducción de cantidad');await L.act(p,'cliCancelDo',{id:b3});
   s=await L.st(p);ok(s.bookings.find(x=>x.id===b3).qty===q-1,'el cliente cancela 1 contenedor');
   ok(!p.errs.length,'sin errores JS '+p.errs.join(' | '));await p.context().close();
 }};
