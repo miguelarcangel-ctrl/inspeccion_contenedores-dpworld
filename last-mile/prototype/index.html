@@ -924,7 +924,6 @@ function tCards(){
        else if(c.status==='bodega'&&!T2(c))act='<span class="cli-badge wait">Esperando asignación de chofer</span>';
        else if(c.status==='bodega')act='<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="transito">Retirado de bodega · lleno</button>';
        else if(c.status==='transito')act='<button class="btn-p btn-green inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="entregado">Entregado en puerto</button>';
-       else if(c.status==='entregado')act='<button class="btn-p btn-navy inl" data-act="adv" data-b="'+b.id+'" data-c="'+c.id+'" data-to="devuelto">Devuelto</button>';
        else act='<span class="cli-badge on">Cerrado</span>';
        return '<tr><td class="num">'+c.seq+'</td><td class="mono">'+(esc(c.number)||'<span class="muted">—</span>')+'</td><td>'+(c.driver?esc(c.driver)+' · '+esc(c.plate):'<span class="muted">—</span>')+'</td><td>'+statusPill(c.status,c,b)+'</td><td class="num">'+c.proofs.length+'</td><td class="r">'+act+'</td></tr>';}).join('')+'</tbody></table></div>'+
      (bulk?'<div class="row"><span class="flbl">Avance en bloque</span>'+bulk+'</div>':'')+(cs.some(c=>c.status==='asignado')?(()=>{const tel=state.settings.auto.tel,num=waIntl(tel),grp=waGrupo(tel);return '<div class="contact"><span><b>¿Problema con este viaje?</b> Comunícate con coordinación de transporte y lo resolvemos.</span><span class="acts">'+(grp?'':'<a class="btn-p btn-navy inl" href="tel:'+esc(tel.replace(/[^+\d]/g,''))+'">Llamar '+esc(tel)+'</a>')+'<a class="btn-p btn-green inl" href="'+(grp?esc(tel):'https://wa.me/'+num+'?text='+encodeURIComponent('Hola DP World, sobre el booking '+b.ref+': '))+'" target="_blank" rel="noopener">'+(grp?'Grupo de WhatsApp':'WhatsApp')+'</a></span></div>';})():'')+'</div></article>';};
@@ -2097,7 +2096,7 @@ function cnSave(bid,cid){
   const b=B(bid),c=b&&b.containers.find(x=>x.id===cid);if(!c)return;const g=id=>{const e=document.getElementById(id+cid);return e?e.value:null;};
   const n=(g('cnN-')||'').toUpperCase().replace(/[^A-Z0-9]/g,''),tRaw=g('cnT-'),sRaw=g('cnS-');
   if(n&&!/^[A-Z]{4}\d{7}$/.test(n))return toast('El número lleva 4 letras y 7 dígitos, p. ej. MRKU6421356.',true);
-  if(n&&state.bookings.some(x=>x.containers.some(y=>y!==c&&y.number===n&&IDX[y.status]<IDX.devuelto)))return toast(n+' ya está en otro contenedor abierto.',true);
+  if(n&&state.bookings.some(x=>x.containers.some(y=>y!==c&&y.number===n&&!cerrado(x,y))))return toast(n+' ya está en otro contenedor abierto.',true);
   const ta=tRaw===null?c.tara:tRaw===''?null:Math.round(+tRaw);if(ta!==null&&ta!==undefined&&!(ta>=1000&&ta<=10000))return toast('La tara va en kg, entre 1 000 y 10 000 (p. ej. 3 750).',true);
   const se=sRaw===null?c.seal:sRaw.trim().toUpperCase(),cam=[];
   if(n!==(c.number||''))cam.push(c.number?'número '+c.number+' → '+(n||'vacío'):'número '+n);
@@ -3152,12 +3151,14 @@ function alertTick(silent){
 }
 /* ===== TABLERO: tarjetas por etapa con semáforo (verde a tiempo · ámbar en riesgo · rojo alerta) ===== */
 const SEM_L={bad:'Alertas',warn:'En riesgo',ok:'Todo bien'};
+// el ciclo de un contenedor termina al devolver el vacío (importación) o al entregar el lleno en puerto (exportación)
+const cerrado=(b,c)=>c.status==='devuelto'||(!isImpo(b)&&c.status==='entregado');
 function semBk(b,cs){
   // cs: contenedores que cuentan (el transportista solo ve los suyos)
   cs=cs||b.containers;const now=Date.now(),imp=isImpo(b),n=cs.length,I=c=>IDX[c.status];
   if(!n)return ['ok','A tiempo'];
   const porRet=cs.filter(c=>I(c)<=IDX.asignado).length,porEnt=cs.filter(c=>imp?I(c)<IDX.devuelto&&I(c)>=IDX.retiro:I(c)>=IDX.retiro&&I(c)<IDX.entregado).length;
-  if(cs.every(c=>c.status==='devuelto'))return ['ok','Completado'];
+  if(cs.every(c=>cerrado(b,c)))return ['ok','Completado'];
   if(cs===b.containers&&expired(b))return ['bad','Venció sin cubrir'];
   if(noShows().some(x=>x.b.id===b.id&&(cs===b.containers||x.cid===ui.carrier)))return ['bad','Posible no-show'];
   // los documentos (subir archivos) no condicionan el semáforo: se ven en «Docs» y en «Sin documentos»
@@ -3203,7 +3204,7 @@ function kbCard(o){
 }
 function bkCol(b,cs){
   const I=c=>IDX[c.status];cs=cs||b.containers;
-  if(cs.every(c=>c.status==='devuelto'))return 'done';
+  if(cs.every(c=>cerrado(b,c)))return 'done';
   if(cs.some(c=>I(c)<=IDX.confirmado))return 'cubrir';
   const m=Math.min.apply(null,cs.map(I));
   if(m===IDX.asignado)return 'retirar';
@@ -3211,7 +3212,7 @@ function bkCol(b,cs){
   return 'oper';
 }
 function bkItem(b,role,cs){
-  const p=prio(b),sem=semBk(b,cs),ct=cs||b.containers,dev=ct.filter(c=>c.status==='devuelto').length;
+  const p=prio(b),sem=semBk(b,cs),ct=cs||b.containers,dev=ct.filter(c=>cerrado(b,c)).length;
   let btn='';
   if(role==='transportista'){
     if(!cs&&!expired(b))btn='<button class="btn-p btn-indigo inl" data-act="confirm" data-id="'+b.id+'">Confirmar disponibilidad</button>';
@@ -3221,7 +3222,7 @@ function bkItem(b,role,cs){
     lines:['<span>'+(cs&&cs.length?cs.length+' de ':'')+b.qty+' × '+esc(b.size)+'</span><span class="muted">'+esc(b.naviera)+'</span>',
       (()=>{const nx=limites(b,cs&&cs.length?cs:null).find(m=>m.pend);return !nx||p.done?'<span class="muted">'+p.l+' · '+fCorto(p.end)+'</span>':'<span class="muted">'+esc(nx.l)+'</span><b>'+fCorto(nx.to)+' '+hm(nx.to)+'</b>';})(),
       OPS(role)||role==='cliente'?'<span class="muted">'+(OPS(role)?esc(CL(cli(b)).short):'Documentos')+'</span><b>Docs '+docN(b).join('/')+'</b>':''],
-    prog:dev+'/'+ct.length,btn:btn}),...(OPS(role)||role==='cliente'?{docs:docFalta(b).length>0&&!ct.every(c=>c.status==='devuelto')}:{})};
+    prog:dev+'/'+ct.length,btn:btn}),...(OPS(role)||role==='cliente'?{docs:docFalta(b).length>0&&!ct.every(c=>cerrado(b,c))}:{})};
 }
 function kbBookings(role){
   const lm={cubrir:'Por cubrir',retirar:'Por retirar',oper:'En operación',cerrar:'Por cerrar',done:'Completados'};
