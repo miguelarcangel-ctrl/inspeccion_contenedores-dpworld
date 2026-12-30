@@ -37,6 +37,7 @@ Si `require('playwright')` no se encuentra, usar `NODE_PATH=/opt/node22/lib/node
 | 31 Cambiar mi contraseña | Desde el menú, cada usuario con contraseña cambia la suya pidiendo la actual (mínimo 6 caracteres, repetida igual); la anterior deja de servir y queda en bitácora. En el servidor, `lm_cambiar_clave`. |
 | 32 Cancelar booking | Coordinación cancela un booking (o el cliente sus contenedores) con motivo obligatorio, detalle y quién lo pidió; sale de la operación y queda con su motivo en el detalle, la bitácora, el reporte del booking e Indicadores (sección y hoja Cancelaciones). |
 | 33 Exportación completada al entregar | En exportación el ciclo termina al entregar el lleno en puerto: el booking pasa a Completados (cuenta 2/2) sin marcar «Devuelto»; con uno en tránsito sigue abierto. |
+| 34 Equipos sin pisarse | Dos equipos en el servidor de pruebas: uno sin conexión (teléfono dormido) marca un documento mientras el otro adjunta un archivo; al volver, la app trae primero lo del servidor y mezcla campo por campo: quedan la marca y el adjunto (antes el equipo dormido borraba el adjunto). Necesita red. |
 
 Cómo están hechas: el script de la app vive dentro de una IIFE, así que las pruebas actúan como un usuario (botones con `data-act`, campos del formulario) y leen o preparan datos en `localStorage` (`lib.js`: `act`, `st`, `mod`). Cada tarea nueva del plan agrega su grupo aquí y todo debe quedar en verde antes de fusionar.
 
