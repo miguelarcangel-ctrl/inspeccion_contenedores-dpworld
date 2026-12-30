@@ -528,17 +528,28 @@ const SRV=(()=>{
     return {c:c,hechos:hechos};}
   function vacio(){return {settings:{mode:'abierto',auto:{on:true,perf:95,revert:15,noShowH:3,reopenMin:30,tel:''},wa:{}},bookings:[],hist:[],incid:[],confs:[],log:[],
     flota:{choferes:[],camiones:[]},bodegas:[],quotes:[],ships:[],carriers:[],clients:[],users:[],tramosV:1,choferV:1,docsV:1,ffSeeded:true,impoSeeded:true,alertInit:true};}
-  // Aplica lo que manda el servidor. Una fila con un cambio local todavía sin mandar no se pisa: sale en el próximo envío.
+  // Mezcla campo por campo: lo que este equipo cambió desde la última versión del servidor (base) se queda; lo demás viene del servidor.
+  const esObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+  function mezcla(base,loc,rem){
+    if(!esObj(base)||!esObj(loc)||!esObj(rem))return J(loc)!==J(base)?loc:rem;
+    const o={};new Set(Object.keys(base).concat(Object.keys(loc),Object.keys(rem))).forEach(k=>{
+      const v=J(loc[k])!==J(base[k])?(esObj(loc[k])&&esObj(base[k])&&esObj(rem[k])?mezcla(base[k],loc[k],rem[k]):loc[k]):rem[k];
+      if(v!==undefined)o[k]=v;});
+    return o;}
+  // Aplica lo que manda el servidor. Si una fila tiene un cambio local todavía sin mandar, se mezcla con la del servidor
+  // (no se pisa ninguno de los dos) y la mezcla sale en el próximo envío.
   function aplicar(R){
-    const ini=!!R.ini,st=ini?vacio():state,toc=[];let cur=null;
-    const local=(t,id)=>{if(ini||!SN||!SN[t])return false;cur=cur||huella(filas(state));return cur[t][id]!==undefined&&SN[t][id]!==cur[t][id];};
+    const ini=!!R.ini,st=ini?vacio():state,toc=[],mez=[];let cur=null;
+    const local=(t,id)=>{if(ini||!SN||!SN[t])return false;cur=cur||huella(filas(state));return cur[t][id]!==undefined&&SN[t][id]!==undefined&&SN[t][id]!==cur[t][id];};
+    const fila=(t,id,r)=>{const ba=JSON.parse(SN[t][id]),lo=JSON.parse(cur[t][id]),sv=t==='bk'?{h:!!r.h,d:r.d}:{b:r.b,h:!!r.h,d:r.d};
+      mez.push([t,id,J(sv)]);return mezcla(ba,lo,sv);};
     const BX={};(st.bookings||[]).forEach(b=>{BX[b.id]=b;});(st.hist||[]).forEach(b=>{BX[b.id]=b;});
     const quitaBk=id=>{st.bookings=st.bookings.filter(b=>b.id!==id);st.hist=st.hist.filter(b=>b.id!==id);};
-    (R.bookings||[]).forEach(r=>{if(local('bk',r.id))return;toc.push(['bk',r.id]);const ex=BX[r.id];
+    (R.bookings||[]).forEach(r=>{if(local('bk',r.id)){if(r.fuera)return;const m=fila('bk',r.id,r);r=Object.assign({},r,{h:m.h,d:m.d});}toc.push(['bk',r.id]);const ex=BX[r.id];
       if(r.fuera){if(ex){quitaBk(r.id);delete BX[r.id];(ex.containers||[]).forEach(c=>toc.push(['ct',c.id]));}return;}
       const nb=Object.assign({},r.d,{containers:ex?ex.containers:(HUERF[r.id]||[])});delete HUERF[r.id];
       const L=r.h?st.hist:st.bookings,i=L.findIndex(b=>b.id===r.id);if(i>=0)L[i]=nb;else{quitaBk(r.id);(r.h?st.hist:st.bookings).push(nb);}BX[r.id]=nb;});
-    (R.contenedores||[]).forEach(r=>{if(local('ct',r.id))return;toc.push(['ct',r.id]);
+    (R.contenedores||[]).forEach(r=>{if(local('ct',r.id)){if(r.fuera)return;const m=fila('ct',r.id,r);r=Object.assign({},r,{b:m.b,h:m.h,d:m.d});}toc.push(['ct',r.id]);
       const b=BX[r.b];if(r.fuera){if(b)b.containers=b.containers.filter(c=>c.id!==r.id);return;}
       if(!b){(HUERF[r.b]=HUERF[r.b]||[]).push(r.d);return;}
       const i=b.containers.findIndex(c=>c.id===r.id);if(i>=0)b.containers[i]=r.d;else{b.containers.push(r.d);b.containers.sort((x,y)=>(x.seq||0)-(y.seq||0));}});
@@ -560,7 +571,9 @@ const SRV=(()=>{
     (R.log||[]).forEach(x=>{if(!ids.has(x.id)){srvLog.push(x);ids.add(x.id);}});
     st.log=srvLog.concat(ini?[]:(state.log||[]).filter(x=>x.id===undefined)).sort((a,b)=>b.at-a.at).slice(0,3000);
     if(ini){st.bookings.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));state=st;migrate();syncRef();SN=huella(filas(state));}
-    else{const F=filas(state);toc.forEach(([t,id])=>{if(F[t][id]===undefined)delete SN[t][id];else SN[t][id]=J(F[t][id]);});}
+    else{const F=filas(state);toc.forEach(([t,id])=>{if(F[t][id]===undefined)delete SN[t][id];else SN[t][id]=J(F[t][id]);});
+      // en una fila mezclada la base pasa a ser la del servidor, así lo que puso este equipo sigue pendiente de mandar
+      mez.forEach(([t,id,sv])=>{SN[t][id]=sv;});}
     // avisos de esta persona
     const nuevos=[];if((R.avisos||[]).length&&ui.user){const A=avLeer(),L=A[ui.user]=(A[ui.user]||[]).filter(x=>x.id!==undefined);
       R.avisos.forEach(a=>{const i=L.findIndex(x=>x.id===a.id),o={id:a.id,t:a.t,x:a.x,bk:a.bk||null,at:a.at,r:a.r?1:0};if(i>=0){if(L[i].r)o.r=1;L[i]=o;}else{L.push(o);if(!ini&&!a.r)nuevos.push(o);}});
@@ -570,6 +583,9 @@ const SRV=(()=>{
   async function sync(){
     if(!on||!tok)return;if(busy){otra=true;return;}busy=true;
     try{
+      let pre=null;
+      // con cambios por mandar, primero se trae lo nuevo del servidor y se mezcla: un equipo que estuvo dormido no pisa lo que otros guardaron
+      if(SN&&cambiosDe(filas(state),huella(filas(state)),false).hechos.length)pre=aplicar(await rpc('lm_cambios',{p_token:tok,p_key:C.key,p_desde:desde}));
       if(SN){const F=filas(state),S=huella(F),d=cambiosDe(F,S,false),lg=(state.log||[]).filter(x=>x.id===undefined),av=avQ.splice(0);
         d.c.log=lg.map(x=>({t:x.t,refs:x.refs||[]}));d.c.avisos=av;
         if(d.hechos.length||lg.length||av.length){
@@ -580,7 +596,7 @@ const SRV=(()=>{
         }}
       const full=!SN||(recarga&&Date.now()>recargaEn);if(full){recarga=false;recargaEn=Date.now()+60000;}
       const R=await rpc('lm_cambios',{p_token:tok,p_key:C.key,p_desde:full?0:desde});
-      const out=aplicar(R);error='';
+      const out=aplicar(R);error='';if(pre){out.n+=pre.n;out.nuevos=pre.nuevos.concat(out.nuevos);}
       if(out.n||out.nuevos.length){save(true);
         const a=document.activeElement,escribiendo=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.id&&a.id.indexOf('lg-')!==0;
         if(ui.auth&&!escribiendo){render();const ov=document.getElementById('ov'),dt=ov.dataset.detail;if(!ov.hidden&&dt){if(dt.indexOf('kb:')===0)kbModal(dt.slice(3));else if(dt.indexOf('em:')===0)embModal(dt.slice(3));else if(B(dt))detail(dt);}}
