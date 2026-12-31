@@ -19,6 +19,6 @@ module.exports={nombre:'Plazos y alertas',async run({browser,ok,L}){
   else ok(false,'no hay importación de prueba');
   // ajustes de plazos en admin
   await L.act(p,'vista',{v:'lista'});ok(/Plazos y alertas/.test(await L.texto(p)),'panel de ajustes de plazos');
-  await L.sec(p,'cal');ok(await L.hay(p,'.cal-ev.lim')||/Plazo/.test(await L.texto(p)),'el calendario muestra plazos');
+  await L.sec(p,'cal');await L.act(p,'calv',{v:'semana'});ok(await L.hay(p,'.cal-ev.lim')||/Plazo/.test(await L.texto(p)),'el calendario muestra plazos');
   ok(!p.errs.length,'sin errores JS '+p.errs.join(' | '));await p.context().close();
 }};
