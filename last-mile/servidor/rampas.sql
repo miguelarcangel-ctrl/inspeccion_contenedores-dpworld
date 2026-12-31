@@ -26,7 +26,12 @@ begin
      and (tg_op='INSERT' or public.rt_norm(old.data->>'number') is distinct from n) then
     select * into o from public.operaciones x where public.rt_norm(x.contenedor)=n
       and (x.estado not in ('EIR','EN_PUERTO','TRANSITO') or x.creado_en > now()-interval '2 days') order by x.creado_en desc limit 1;
-    if o.id is not null then perform public.rt_op_a_ruter(o,false); return new; end if;
+    if o.id is not null then
+      perform public.rt_op_a_ruter(o,false);
+      -- y Rampas toma el booking y la mercancía del contenedor (si no los tenía)
+      update public.operaciones set booking=booking where id=o.id and (booking is null or mercancia is null);
+      return new;
+    end if;
   end if;
   if coalesce(new.data->>'status','')<>'retiro' or length(n)<>11 then return new; end if;
   ent := new.data->'tramos'->0->>'ent';
@@ -152,3 +157,41 @@ create trigger rt_rampas_a_ruter after insert or update on public.operaciones
 revoke all on function public.rt_ruter_a_rampas() from public, anon, authenticated;
 revoke all on function public.rt_rampas_a_ruter() from public, anon, authenticated;
 revoke all on function public.rt_op_a_ruter(public.operaciones, boolean) from public, anon, authenticated;
+
+-- Booking y mercancía en Rampas: bodega puede escribir el booking; si el contenedor o el booking están en Ruter,
+-- se llenan solos (booking del contenedor, mercancía = «Mercancía / carga» del booking). Lo escrito a mano no se pisa.
+alter table public.operaciones add column if not exists booking text, add column if not exists mercancia text;
+
+create or replace function public.rt_rampas_booking() returns trigger language plpgsql security definer set search_path='' as $$
+declare n text := public.rt_norm(new.contenedor); c public.lm_contenedores; b public.lm_bookings; m text;
+begin
+  new.booking := nullif(upper(trim(coalesce(new.booking,''))),'');
+  new.mercancia := nullif(trim(coalesce(new.mercancia,'')),'');
+  if length(n)=11 then
+    select * into c from public.lm_contenedores where key=public.rt_key() and not borrado and public.rt_norm(data->>'number')=n
+      and data->>'status' in ('retiro','bodega') order by v desc limit 1;
+    if c.id is not null then
+      select * into b from public.lm_bookings where key=c.key and id=c.booking_id;
+      if new.booking is null then new.booking := nullif(b.data->>'ref',''); end if;
+    end if;
+  end if;
+  -- booking escrito a mano distinto al del contenedor: se busca ese booking en Ruter
+  if new.booking is not null and (b.id is null or public.rt_norm(b.data->>'ref')<>public.rt_norm(new.booking)) then
+    b := null;
+    select * into b from public.lm_bookings where key=public.rt_key() and not borrado
+      and public.rt_norm(data->>'ref')=public.rt_norm(new.booking) order by v desc limit 1;
+  end if;
+  m := nullif(trim(coalesce(b.data->'cargo'->>'desc','')),'');
+  if m is not null and (new.mercancia is null
+     or (tg_op='UPDATE' and new.mercancia is not distinct from old.mercancia and new.booking is distinct from old.booking)) then
+    new.mercancia := m;
+  end if;
+  return new;
+-- un error de la conexión nunca impide guardar en Rampas
+exception when others then raise warning 'rt_rampas_booking: %', sqlerrm; return new;
+end $$;
+
+drop trigger if exists rt_rampas_booking on public.operaciones;
+create trigger rt_rampas_booking before insert or update of contenedor, booking, mercancia on public.operaciones
+  for each row execute function public.rt_rampas_booking();
+revoke all on function public.rt_rampas_booking() from public, anon, authenticated;

@@ -90,6 +90,7 @@ body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--t);min-hei
 .flag-btn.active-av{border-color:#f5a20b!important;background:rgba(245,162,11,.12)!important;color:#f5a20b!important}
 .flag-btn.active-fr{border-color:#b388ff!important;background:rgba(179,136,255,.12)!important;color:#b388ff!important}
 .cvert{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;width:100%}
+.merc-box{background:rgba(47,179,128,.08);border:1px solid rgba(47,179,128,.35);border-radius:8px;padding:8px 11px;margin-bottom:10px}.merc-l{font-size:9px;font-weight:700;color:var(--t4);letter-spacing:1px;text-transform:uppercase}.merc-v{font-size:13px;font-weight:600;color:#fff;margin-top:2px;line-height:1.35}
 .ctext-v{writing-mode:vertical-rl;transform:rotate(180deg);font-family:'Barlow Condensed',sans-serif;font-size:8px;font-weight:700;letter-spacing:1.2px;white-space:nowrap;line-height:1.3;overflow:hidden;flex:1}
 .cbox.libre{border:1.5px dashed rgba(255,255,255,.1);background:rgba(255,255,255,.02)}
 .cbox.libre .ccont{justify-content:center}
@@ -456,7 +457,7 @@ html[data-theme="light"] .toast{background:#fff;box-shadow:0 8px 24px rgba(15,59
   <div id="sc-historial" class="screen">
     <div class="sc-hdr"><div class="sc-title">Historial</div><div class="sc-sub">Todos los contenedores</div></div>
     <div class="hist-top">
-      <input type="text" class="hist-search" id="hist-q" placeholder="Buscar contenedor o cliente..." oninput="renderHistorial()">
+      <input type="text" class="hist-search" id="hist-q" placeholder="Buscar contenedor, cliente o booking..." oninput="renderHistorial()">
       <div class="htabs">
         <button class="htab active" onclick="setHistFilter('all',this)">Todos</button>
         <button class="htab" onclick="setHistFilter('rampa',this)">En Rampa</button>
@@ -523,12 +524,12 @@ function toggleFlag(f){
   if(el){el.className='flag-btn'+(aData.flags.indexOf(f)>=0?' '+cls[f]:'');}
 }
 function dbToOp(r){
-  return {id:r.id,bodega:r.bodega,rampa:r.rampa||null,tipo:r.tipo,contenedor:r.contenedor,tipoContenedor:r.tipo_contenedor||'',cliente:r.cliente_nombre||'',clienteId:r.cliente_id||null,transportista:r.transportista||'',estado:r.estado,inspeccionCompleta:r.inspeccion_completa||false,inspeccion:r.inspeccion||null,log:r.log_ops||[],sello:r.sello||null,inicioOp:r.inicio_op||null,matricula:r.matricula||'',conductor:r.conductor||'',flags:r.flags||[],creadoEn:r.creado_en,actualizadoEn:r.actualizado_en};
+  return {id:r.id,bodega:r.bodega,rampa:r.rampa||null,tipo:r.tipo,contenedor:r.contenedor,tipoContenedor:r.tipo_contenedor||'',cliente:r.cliente_nombre||'',clienteId:r.cliente_id||null,transportista:r.transportista||'',estado:r.estado,inspeccionCompleta:r.inspeccion_completa||false,inspeccion:r.inspeccion||null,log:r.log_ops||[],sello:r.sello||null,inicioOp:r.inicio_op||null,matricula:r.matricula||'',conductor:r.conductor||'',booking:r.booking||'',mercancia:r.mercancia||'',flags:r.flags||[],creadoEn:r.creado_en,actualizadoEn:r.actualizado_en};
 }
 function opToDb(op){
   var insp=null;
   if(op.inspeccion){insp={result:op.inspeccion.result,inspector:op.inspeccion.inspector,tipoContenedor:op.inspeccion.tipoContenedor,comentarios:op.inspeccion.comentarios,fecha:op.inspeccion.fecha,answers:op.inspeccion.answers};}
-  return {id:op.id,bodega:op.bodega,rampa:op.rampa||null,tipo:op.tipo,contenedor:op.contenedor,tipo_contenedor:op.tipoContenedor||null,cliente_nombre:op.cliente||null,cliente_id:op.clienteId||null,transportista:op.transportista||null,estado:op.estado,inspeccion_completa:op.inspeccionCompleta||false,inspeccion:insp,log_ops:op.log||[],sello:op.sello||null,inicio_op:op.inicioOp||null,matricula:op.matricula||null,conductor:op.conductor||null,flags:op.flags||[],actualizado_en:new Date().toISOString()};
+  return {id:op.id,bodega:op.bodega,rampa:op.rampa||null,tipo:op.tipo,contenedor:op.contenedor,tipo_contenedor:op.tipoContenedor||null,cliente_nombre:op.cliente||null,cliente_id:op.clienteId||null,transportista:op.transportista||null,estado:op.estado,inspeccion_completa:op.inspeccionCompleta||false,inspeccion:insp,log_ops:op.log||[],sello:op.sello||null,inicio_op:op.inicioOp||null,matricula:op.matricula||null,conductor:op.conductor||null,booking:op.booking||null,mercancia:op.mercancia||null,flags:op.flags||[],actualizado_en:new Date().toISOString()};
 }
 async function dbInit(){
   try{
@@ -908,6 +909,7 @@ function buildCliCard(op,isDone){
   var meta=op.tipo+' - '+loc;
   if(op.tipoContenedor)meta+=' - '+op.tipoContenedor;
   if(op.transportista)meta+=' - '+op.transportista;
+  if(op.booking)meta+=' - BK '+op.booking;
   var da=(!isDone&&op.inicioOp)?' data-inicio="'+op.inicioOp+'"':'';
   var h='<div class="cli-card'+(isDone?' cli-done':'')+'"'+da+' onclick="openClientDetail(\''+op.id+'\')" style="cursor:pointer;">';
   h+='<div class="cli-card-top"><div><div class="cli-num">'+op.contenedor+'</div><div class="cli-sub">'+meta+'</div></div>';
@@ -950,10 +952,11 @@ function openClientDetail(opId){
   h+='<div style="font-family:Barlow Condensed,sans-serif;font-size:18px;font-weight:800;color:#fff;">'+op.contenedor+(op.tipoContenedor?' <span style="font-size:12px;color:var(--t3);">'+op.tipoContenedor+'</span>':'')+'</div>';
   h+='<div style="font-family:Barlow Condensed,sans-serif;font-size:11px;font-weight:700;color:'+s.c+';margin-top:2px;">'+s.l+'</div>';
   h+='</div>';
-  var rows=[['Tipo',op.tipo],['Ubicacion',op.rampa?op.bodega+' - '+op.rampa:op.bodega],['Transportista',op.transportista||'-'],['Conductor',op.conductor||'-'],['Matricula',op.matricula||'-'],['Sello',op.sello||'-']];
+  var rows=[['Booking',op.booking||'-'],['Tipo',op.tipo],['Ubicacion',op.rampa?op.bodega+' - '+op.rampa:op.bodega],['Transportista',op.transportista||'-'],['Conductor',op.conductor||'-'],['Matricula',op.matricula||'-'],['Sello',op.sello||'-']];
   h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-bottom:12px;">';
   for(var i=0;i<rows.length;i++){h+='<div><div style="font-size:9px;color:var(--t4);text-transform:uppercase;letter-spacing:.8px;">'+rows[i][0]+'</div><div style="font-size:12px;color:#fff;font-weight:600;">'+escHtml(rows[i][1])+'</div></div>';}
   h+='</div>';
+  if(op.mercancia)h+=mercBox(op);
   if(op.flags&&op.flags.length){
     var FC2={HAZMAT:'#ff4466',ALTO_VALOR:'#f5a20b',FRAGIL:'#b388ff',GENERAL:'rgba(255,255,255,.4)'};
     var FL2={HAZMAT:'HAZMAT',ALTO_VALOR:'ALTO VALOR',FRAGIL:'FRAGIL',GENERAL:'GENERAL'};
@@ -1021,7 +1024,8 @@ function renderDock(b) {
 
 function buildCBox(op, isDA, isBuf) {
   var s = ST[op.estado] || ST['EN_RAMPA'];
-  var fillH = op.estado==='P20'?25 : op.estado==='P50'?55 : op.estado==='P100'?100 : 5;
+  var lleno = (op.log||[]).some(function(l){return /100%/.test(l.ev||'');});
+  var fillH = op.estado==='P20'?25 : op.estado==='P50'?55 : (op.estado==='P100'||(lleno&&(op.estado==='ESPERA_DOCS'||op.estado==='ESPERA_TRANS')))?100 : 5;
   var fillColor = op.tipo==='ENTRADA' ? 'rgba(0,153,230,0.25)' : op.estado==='P100'||op.estado==='BUFFER_POST' ? 'rgba(47,179,128,0.2)' : 'rgba(245,162,11,0.2)';
   var isPost = op.estado==='BUFFER_POST';
   var sc = {PEND_INSP:'pend-insp',INSPECCIONADO:'inspeccionado',PROXIMO:'proximo',P20:'p20',P50:'p50',P100:'p100',BUFFER_POST:'buffer-post'}[op.estado] || (op.tipo==='ENTRADA'?'entrada':'salida');
@@ -1044,6 +1048,7 @@ function buildCBox(op, isDA, isBuf) {
   h += '<div class="cvert" style="flex-direction:column-reverse;gap:2px;">';
   h += '<div class="ctext-v" style="color:'+s.c+';text-shadow:0 0 6px '+s.g+';flex:1;overflow:hidden;">'+op.contenedor+'</div>';
   h += '<div class="ctext-v" style="font-size:6.5px;color:var(--t3);letter-spacing:.3px;font-weight:600;flex:none;">'+cliShort+'</div>';
+  if(op.booking) h += '<div class="ctext-v" style="font-size:6.5px;color:var(--t2);letter-spacing:.3px;font-weight:700;flex:none;">BK '+escHtml(op.booking)+'</div>';
   h += '</div>';
   if(!isBuf && op.inicioOp) h += '<div class="ctimer">--:--</div>';
   h += '</div></div>';
@@ -1151,6 +1156,8 @@ function openAssign(b, r) {
   h += '<div id="iwarn" class="abox warn" style="display:none;">Salida requiere inspeccion SL-02-007 antes del cargue.</div>';
   h += '<div class="ig2"><div class="fg"><div class="flbl">N Contenedor</div><input type="text" class="fin" id="acont" placeholder="MSCU1234567" oninput="this.value=this.value.toUpperCase()"></div>';
   h += '<div class="fg"><div class="flbl">Tipo</div><select class="fin" id="atc"><option value="">-</option><option>20FT</option><option>40FT</option><option>45FT</option></select></div></div>';
+  h += '<div class="ig2"><div class="fg"><div class="flbl">Booking</div><input type="text" class="fin" id="abk" placeholder="PMA0185406" oninput="this.value=this.value.toUpperCase()"></div>';
+  h += '<div class="fg"><div class="flbl">Mercanc\u00eda</div><input type="text" class="fin" id="amerc" placeholder="Se llena sola desde Ruter"></div></div>';
   h += '<div class="fg"><div class="flbl">Cliente</div><select class="fin" id="acli">'+buildClienteOptions()+'</select></div>';
   h += '<div class="fg"><div class="flbl">Transportista</div><input type="text" class="fin" id="attr" placeholder="Intertrans..."></div>';
   h += '<div class="ig2"><div class="fg"><div class="flbl">Matr\u00edcula / Placa</div><input type="text" class="fin" id="amat" placeholder="ABC-1234" oninput="this.value=this.value.toUpperCase()"></div>';
@@ -1179,6 +1186,8 @@ function openAssignBuf(b, pos) {
   h += '<div class="tipo-btn sal" id="tbsal" onclick="setTipo(\'SALIDA\')"><span class="tipo-lbl">SALIDA</span></div></div>';
   h += '<div class="ig2"><div class="fg"><div class="flbl">N Contenedor</div><input type="text" class="fin" id="acont" placeholder="MSCU..." oninput="this.value=this.value.toUpperCase()"></div>';
   h += '<div class="fg"><div class="flbl">Tipo</div><select class="fin" id="atc"><option value="">-</option><option>20FT</option><option>40FT</option><option>45FT</option></select></div></div>';
+  h += '<div class="ig2"><div class="fg"><div class="flbl">Booking</div><input type="text" class="fin" id="abk" placeholder="PMA0185406" oninput="this.value=this.value.toUpperCase()"></div>';
+  h += '<div class="fg"><div class="flbl">Mercanc\u00eda</div><input type="text" class="fin" id="amerc" placeholder="Se llena sola desde Ruter"></div></div>';
   h += '<div class="fg"><div class="flbl">Cliente</div><select class="fin" id="acli">'+buildClienteOptions()+'</select></div>';
   h += '<div class="fg"><div class="flbl">Transportista</div><input type="text" class="fin" id="attr" placeholder="Intertrans..."></div>';
   h += '<div class="fg"><div class="flbl">Sello (opcional)</div><input type="text" class="fin" id="abuf-sello" placeholder="SEAL123..." oninput="this.value=this.value.toUpperCase()"></div>';
@@ -1201,6 +1210,8 @@ function setTipo(t) {
   if(ts) { ts.className = 'tipo-btn sal' + (t==='SALIDA'?' act':''); }
   var iw = document.getElementById('iwarn'); if(iw) iw.style.display = t==='SALIDA'?'flex':'none';
 }
+function leeBk(){return(((document.getElementById('abk')||{}).value)||'').trim().toUpperCase();}
+function leeMerc(){return(((document.getElementById('amerc')||{}).value)||'').trim();}
 function confirmAssign(){
   var cont=(document.getElementById('acont')||{}).value;if(cont)cont=cont.trim().toUpperCase();
   var cli=(document.getElementById('acli')||{}).value||'';
@@ -1209,7 +1220,7 @@ function confirmAssign(){
   var cliObj=_clientesCache.find(function(c){return c.nombre===cli;});
   var mat=((document.getElementById('amat')||{}).value||'').trim().toUpperCase();
   var cond=((document.getElementById('acond')||{}).value||'').trim();
-  var op={id:Date.now().toString(),bodega:aData.b,rampa:aData.r,tipo:aData.tipo,contenedor:cont,tipoContenedor:(document.getElementById('atc')||{}).value||'',cliente:cli,clienteId:cliObj?cliObj.id:null,transportista:((document.getElementById('attr')||{}).value||'').trim(),estado:aData.tipo==='SALIDA'?'PEND_INSP':'EN_RAMPA',inspeccionCompleta:aData.tipo==='ENTRADA',inspeccion:null,inicioOp:new Date().toISOString(),matricula:mat,conductor:cond,flags:aData.flags||[],log:[{ev:'Rampa asignada \u2014 '+aData.tipo,ts:new Date().toISOString()}],creadoEn:new Date().toISOString(),actualizadoEn:new Date().toISOString()};
+  var op={id:Date.now().toString(),bodega:aData.b,rampa:aData.r,tipo:aData.tipo,contenedor:cont,tipoContenedor:(document.getElementById('atc')||{}).value||'',cliente:cli,clienteId:cliObj?cliObj.id:null,transportista:((document.getElementById('attr')||{}).value||'').trim(),estado:aData.tipo==='SALIDA'?'PEND_INSP':'EN_RAMPA',inspeccionCompleta:aData.tipo==='ENTRADA',inspeccion:null,inicioOp:new Date().toISOString(),matricula:mat,conductor:cond,booking:leeBk(),mercancia:leeMerc(),flags:aData.flags||[],log:[{ev:'Rampa asignada \u2014 '+aData.tipo,ts:new Date().toISOString()}],creadoEn:new Date().toISOString(),actualizadoEn:new Date().toISOString()};
   saveOp(op);closeMod();refresh();
   showToast(aData.r+' asignada \u2014 '+cli,true);
   logBit('Rampa asignada: '+aData.r+' \u2014 '+cont,op.id,{tipo:aData.tipo,cliente:cli});
@@ -1222,13 +1233,17 @@ function confirmAssignBuf(pos){
   var cliObj=_clientesCache.find(function(c){return c.nombre===cli;});
   var sello=((document.getElementById('abuf-sello')||{}).value||'').trim().toUpperCase()||null;
   var est=aData.bufEstado||'ESPERA_RAMPA';
-  var op={id:Date.now().toString(),bodega:aData.b,rampa:null,tipo:aData.tipo,contenedor:cont,tipoContenedor:(document.getElementById('atc')||{}).value||'',cliente:cli,clienteId:cliObj?cliObj.id:null,transportista:((document.getElementById('attr')||{}).value||'').trim(),estado:est,inspeccionCompleta:est==='BUFFER_POST'||aData.tipo==='ENTRADA',inspeccion:null,sello:sello,log:[{ev:(est==='BUFFER_POST'?'Buffer cargado':'Cola buffer')+' B'+pos,ts:new Date().toISOString()}],creadoEn:new Date().toISOString(),actualizadoEn:new Date().toISOString()};
+  var op={id:Date.now().toString(),bodega:aData.b,rampa:null,tipo:aData.tipo,contenedor:cont,tipoContenedor:(document.getElementById('atc')||{}).value||'',cliente:cli,clienteId:cliObj?cliObj.id:null,transportista:((document.getElementById('attr')||{}).value||'').trim(),estado:est,inspeccionCompleta:est==='BUFFER_POST'||aData.tipo==='ENTRADA',inspeccion:null,sello:sello,booking:leeBk(),mercancia:leeMerc(),log:[{ev:(est==='BUFFER_POST'?'Buffer cargado':'Cola buffer')+' B'+pos,ts:new Date().toISOString()}],creadoEn:new Date().toISOString(),actualizadoEn:new Date().toISOString()};
   saveOp(op);closeMod();refresh();
   showToast(est==='BUFFER_POST'?'Cargado en B'+pos:'En cola B'+pos,true);
   logBit('Buffer asignado: B'+pos+' \u2014 '+cont,op.id,{cliente:cli,estado:est});
 }
 
 // ═══ DETAIL MODAL ═══
+function mercBox(op){
+  var t=op.tipo==='ENTRADA'?'Mercanc\u00eda a descargar':'Mercanc\u00eda a cargar';
+  return '<div class="merc-box"><div class="merc-l">'+t+'</div><div class="merc-v">'+(op.mercancia?escHtml(op.mercancia):'Sin dato: escribe el booking en Editar datos')+'</div></div>';
+}
 function openDetail(opId) {
   var ops = getOps();
   var op = null; for(var i=0; i<ops.length; i++) { if(ops[i].id===opId) { op=ops[i]; break; } }
@@ -1245,7 +1260,8 @@ function openDetail(opId) {
   h += '<div style="display:flex;align-items:flex-start;justify-content:space-between;">';
   h += '<div><div class="op-big-r">' + (op.rampa||'COLA') + '</div>';
   h += '<div class="op-big-c" style="color:'+s.c+';">' + op.cliente + '</div>';
-  h += '<div class="op-big-n">' + op.contenedor + ' ' + (op.tipoContenedor||'') + ' &middot; ' + op.tipo + (op.sello?' &middot; Sello: <strong>'+op.sello+'</strong>':'') + '</div></div>';
+  h += '<div class="op-big-n">' + op.contenedor + ' ' + (op.tipoContenedor||'') + ' &middot; ' + op.tipo + (op.sello?' &middot; Sello: <strong>'+op.sello+'</strong>':'') + '</div>';
+  h += '<div class="op-big-n">Booking: <strong>' + (op.booking?escHtml(op.booking):'sin booking') + '</strong></div></div>';
   h += '<div style="font-family:Barlow Condensed,sans-serif;font-size:12px;font-weight:700;color:'+s.c+';background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);padding:4px 8px;border-radius:5px;box-shadow:0 0 10px '+s.g+';">'+s.l+'</div>';
   h += '</div>';
   if(pct > 0) {
@@ -1253,6 +1269,7 @@ function openDetail(opId) {
     h += '<div style="font-family:Barlow Condensed,sans-serif;font-size:11px;color:var(--t3);">'+pct+'% '+(op.tipo==='ENTRADA'?'descargado':'cargado')+'</div>';
   }
   h += '</div>';
+  h += mercBox(op);
   var isSup=currentUser&&currentUser.role==='supervisor';
   if(ni) {
     h += '<div class="abox err">Inspeccion SL-02-007 pendiente \u2014 el cargue no puede iniciar.</div>';
@@ -1271,7 +1288,8 @@ function openDetail(opId) {
     h += '</div>';
   }
   if((op.estado==='ESPERA_TRANS'||op.estado==='ESPERA_DOCS')&&isSup){
-    var rEst=op.rampa?'EN_RAMPA':'BUFFER_POST';
+    var lleno=(op.log||[]).some(function(l){return /100%/.test(l.ev||'');});
+    var rEst=op.rampa?(lleno?'P100':'EN_RAMPA'):'BUFFER_POST';
     h+='<button class="btn-p btn-green" style="margin-bottom:6px;" onclick="setWaitState(\''+opId+'\',\''+rEst+'\')">Reanudar operación</button>';
   }
   if(sd&&isSup) {
@@ -1318,8 +1336,11 @@ function buildDestButtons(opId) {
   h += '<div><span class="dt">PUERTO</span><span class="ds">Enviar a puerto de salida</span></div></div>';
   h += '<div class="dbtn buffer" onclick="setDest(\''+opId+'\',\'BUFFER_POST\')">';
   h += '<div><span class="dt">BUFFER</span><span class="ds">Zona de espera</span></div></div>';
+  var yaDocs=(_opsCache.find(function(o){return o.id===opId;})||{}).estado==='ESPERA_DOCS';
+  if(!yaDocs){
   h += '<div class="dbtn docs" onclick="setDest(\''+opId+'\',\'ESPERA_DOCS\')">';
-  h += '<div><span class="dt">DOCS PENDIENTES</span><span class="ds">Falta documentacion</span></div></div>';
+  h += '<div><span class="dt">DOCS PENDIENTES</span><span class="ds">Falta documentacion; sigue en la rampa</span></div></div>';
+  }
   h += '</div>';
   return h;
 }
@@ -1334,6 +1355,8 @@ function openEditOp(opId){
   h+='<div class="fg"><div class="flbl">Tipo Contenedor</div><select class="fin" id="eo-tc"><option value="">-</option>';
   ['20FT','40FT','45FT'].forEach(function(t){h+='<option'+(op.tipoContenedor===t?' selected':'')+'>'+t+'</option>';});
   h+='</select></div>';
+  h+='<div class="fg"><div class="flbl">Booking</div><input type="text" class="fin" id="eo-bk" value="'+escHtml(op.booking||'')+'" oninput="this.value=this.value.toUpperCase()" placeholder="PMA0185406"></div>';
+  h+='<div class="fg"><div class="flbl">Mercanc\u00eda a cargar</div><input type="text" class="fin" id="eo-merc" value="'+escHtml(op.mercancia||'')+'" placeholder="Se llena sola desde Ruter"></div>';
   h+='<div class="fg"><div class="flbl">Cliente</div><select class="fin" id="eo-cli">'+cliOpts+'</select></div>';
   h+='<div class="fg"><div class="flbl">Transportista</div><input type="text" class="fin" id="eo-tr" value="'+escHtml(op.transportista||'')+'"></div>';
   h+='<div class="fg"><div class="flbl">Sello</div><input type="text" class="fin" id="eo-sello" value="'+escHtml(op.sello||'')+'" oninput="this.value=this.value.toUpperCase()" placeholder="SEAL123..."></div>';
@@ -1357,11 +1380,16 @@ function saveEditOp(opId){
   op.clienteId=cliObj?cliObj.id:null;
   op.transportista=tr.trim();
   op.sello=sello;
+  var nbk=((document.getElementById('eo-bk')||{}).value||'').trim().toUpperCase();
+  var nmerc=((document.getElementById('eo-merc')||{}).value||'').trim();
+  // si cambia el booking y no se tocó la mercancía, la trae Ruter del booking nuevo
+  if(nbk!==(op.booking||'')&&nmerc===(op.mercancia||''))nmerc='';
+  op.booking=nbk;op.mercancia=nmerc;
   op.log=(op.log||[]).concat([{ev:'Datos editados',ts:new Date().toISOString()}]);
   op.actualizadoEn=new Date().toISOString();
   saveOp(op);closeMod();refresh();
   showToast('Datos actualizados',true);
-  logBit('Datos editados: '+opId,opId,{contenedor:cont,cliente:cli,sello:sello});
+  logBit('Datos editados: '+opId,opId,{contenedor:cont,cliente:cli,sello:sello,booking:nbk||null});
 }
 function openMoveAssign(opId) {
   var op = getOps().filter(function(o){ return o.id===opId; })[0];
@@ -1419,10 +1447,12 @@ function saveSealAndContinue(){
 function setDest(opId,destSt){
   var op=_opsCache.find(function(o){return o.id===opId;});if(!op)return;
   var dur=op.inicioOp?fmtDur(Date.now()-new Date(op.inicioOp).getTime()):null;
-  op.estado=destSt;op.rampa=null;
-  op.log.push({ev:'Destino: '+(ST[destSt]||{}).l+(dur?' \u2014 '+dur:''),ts:new Date().toISOString()});
+  // esperando documentos: el contenedor sigue en su rampa hasta que lleguen
+  var sigue=destSt==='ESPERA_DOCS'&&!!op.rampa;
+  op.estado=destSt;if(!sigue)op.rampa=null;
+  op.log.push({ev:'Destino: '+(ST[destSt]||{}).l+(sigue?' \u2014 sigue en '+op.rampa:'')+(dur?' \u2014 '+dur:''),ts:new Date().toISOString()});
   saveOp(op);closeMod();refresh();
-  showToast((ST[destSt]||{}).l+' \u2014 rampa liberada',true);
+  showToast((ST[destSt]||{}).l+(sigue?' \u2014 sigue en '+op.rampa:' \u2014 rampa liberada'),true);
   logBit('Operaci\u00f3n completada',opId,{destino:destSt,duracion:dur||'N/A'});
 }
 
@@ -1500,7 +1530,7 @@ function renderPost() {
     var stH = buildPipeSteps(postSts, ci);
     h += '<div class="pcard" onclick="openPostMod(\''+op.id+'\')">';
     h += '<div class="pcard-hdr"><div class="pcard-top">';
-    h += '<div><div class="pcard-num">'+op.contenedor+'</div><div class="pcard-cli">'+op.cliente+' &middot; '+op.bodega+'</div></div>';
+    h += '<div><div class="pcard-num">'+op.contenedor+'</div><div class="pcard-cli">'+op.cliente+' &middot; '+op.bodega+(op.booking?' &middot; BK '+escHtml(op.booking):'')+'</div></div>';
     h += '<div class="ptipo '+(op.tipo==='ENTRADA'?'pte':'pts')+'">'+op.tipo+'</div>';
     h += '</div></div>';
     h += '<div class="pstate-row"><div class="pstate-dot" style="background:'+s.c+';box-shadow:0 0 5px '+s.g+';"></div><div class="pstate-lbl" style="color:'+s.c+';">'+s.l+'</div></div>';
@@ -1520,7 +1550,7 @@ function openPostMod(opId) {
   var ci = postSts.indexOf(op.estado);
   document.getElementById('mtitle').textContent = op.contenedor;
   var h = '<div style="background:rgba(255,255,255,.04);border:1px solid '+s.c+'44;border-radius:8px;padding:11px 13px;margin-bottom:13px;">';
-  h += '<div style="font-family:Barlow Condensed,sans-serif;font-size:10px;color:var(--t4);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px;">'+op.cliente+' &middot; '+op.bodega+'</div>';
+  h += '<div style="font-family:Barlow Condensed,sans-serif;font-size:10px;color:var(--t4);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px;">'+op.cliente+' &middot; '+op.bodega+(op.booking?' &middot; BK '+escHtml(op.booking):'')+'</div>';
   h += '<div style="font-family:Barlow Condensed,sans-serif;font-size:17px;font-weight:800;color:'+s.c+';text-shadow:0 0 10px '+s.g+';">'+s.l+'</div>';
   h += '</div>';
   h += '<div style="font-size:9px;font-weight:700;color:var(--t4);letter-spacing:1px;text-transform:uppercase;margin-bottom:7px;">AVANZAR ESTADO</div>';
@@ -1684,7 +1714,7 @@ async function buildAndSharePDF(op) {
     doc.setFillColor.apply(doc,lg); doc.rect(M,y,W-M*2,6,'F');
     doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor.apply(doc,navy);
     doc.text('INFORMACION GENERAL', M+2, y+4); y+=8;
-    var fi=[['Contenedor',op.contenedor],['Tipo',op.tipoContenedor],['Cliente',op.cliente],['Bodega',op.bodega],['Inspector',insp&&insp.inspector||'--'],['Fecha',new Date((insp&&insp.fecha)||'').toLocaleString('es-PA')]];
+    var fi=[['Contenedor',op.contenedor],['Tipo',op.tipoContenedor],['Booking',op.booking],['Mercancia',(op.mercancia||'').substring(0,48)],['Cliente',op.cliente],['Bodega',op.bodega],['Inspector',insp&&insp.inspector||'--'],['Fecha',new Date((insp&&insp.fecha)||'').toLocaleString('es-PA')]];
     var cw=(W-M*2)/2, rh=8;
     for(var i=0; i<fi.length; i++) {
       var col=i%2, row=Math.floor(i/2), x=M+col*cw, fy=y+row*rh;
@@ -1740,7 +1770,7 @@ function renderHistorial(){
     if(_histFilter==='rampa'&&RS.indexOf(o.estado)<0)return false;
     if(_histFilter==='post'&&(RS.indexOf(o.estado)>=0||o.estado==='EIR'))return false;
     if(_histFilter==='eir'&&o.estado!=='EIR')return false;
-    if(q&&o.contenedor.toLowerCase().indexOf(q)<0&&(o.cliente||'').toLowerCase().indexOf(q)<0)return false;
+    if(q&&o.contenedor.toLowerCase().indexOf(q)<0&&(o.cliente||'').toLowerCase().indexOf(q)<0&&(o.booking||'').toLowerCase().indexOf(q)<0)return false;
     return true;
   });
   if(!ops.length){document.getElementById('hist-body').innerHTML='<div class="sc-empty">Sin resultados</div>';return;}
