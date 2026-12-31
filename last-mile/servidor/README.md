@@ -66,11 +66,12 @@ Sin `servidor.js`, abriendo el archivo directo, con `?local=1` o con `?demo` (la
 
 ## Conexión con Control de Rampas (`rampas.sql`)
 
-Ruter y la app de Rampas (`index.html` en la raíz) comparten la base de Supabase. Dos disparadores las conectan; ya están instalados en producción (migración `ruter_rampas_conexion`).
+Ruter y la app de Rampas (`index.html` en la raíz) comparten la base de Supabase. Dos disparadores las conectan; ya están instalados en producción (migraciones `ruter_rampas_conexion` y `ruter_rampas_trae_estado_al_escribir_numero`).
 
 | Sentido | Cuándo | Qué hace |
 |---|---|---|
 | Ruter → Rampas | El chofer marca «Entregado en bodega» (o se escribe el número de uno que ya llegó) | Crea la operación en Rampas: «En espera de rampa», SALIDA en exportación / ENTRADA en importación, con número, cliente, transportista, chofer y placa. No duplica si el contenedor ya está en Rampas. |
 | Rampas → Ruter | Bodega mueve la operación en Rampas | En rampa, inspeccionado, 20 % o 50 % → «Cargando» (o «Descargando») con la rampa; inspección no apta → «No se puede cargar»; 100 % o un paso posterior → «Carga completa» y etapa «Cargado en bodega»; el sello de Rampas llena el de Ruter (si no coincide, lo anota en la bitácora). Si el contenedor llega a Rampas sin que el chofer lo marcara, Ruter registra la llegada. |
+| Rampas → Ruter (tarde) | Se escribe o corrige en Ruter el número de un contenedor que bodega ya registró en Rampas, o se corrige el número en Rampas | Trae a Ruter lo que ya tiene Rampas: llegada con la hora en que bodega lo registró, rampa, inspección, carga y sello. No crea otra operación en Rampas. |
 
 Todo lo que escribe Rampas en Ruter pasa por `lm_aplicar` con la hora del servidor y queda en la bitácora como «Rampas: …». Un error de la conexión no impide guardar en ninguna de las dos apps. Para probar sin tocar producción: dentro de una transacción, `set_config('rt.key','dp_bridge_test',true)` y `rollback` al final.
