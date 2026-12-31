@@ -205,3 +205,20 @@ drop trigger if exists rt_rampas_booking on public.operaciones;
 create trigger rt_rampas_booking before insert or update of contenedor, booking, mercancia on public.operaciones
   for each row execute function public.rt_rampas_booking();
 revoke all on function public.rt_rampas_booking() from public, anon, authenticated;
+
+-- Vista «Rampas» de Ruter: el muelle real de Control de Rampas (solo lectura), para admin, coordinación y bodega.
+-- Solo en producción (dp_bridge); el demo y las pruebas siguen con su muelle simulado.
+create or replace function public.lm_rampas(p_token uuid, p_key text) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare s public.lm_sesiones := public.lm_ses(p_token,p_key);
+begin
+  if s.rol in ('chofer','transportista','cliente') then raise exception 'PERMISO'; end if;
+  if p_key<>'dp_bridge' then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id',o.id,'bodega',o.bodega,'rampa',o.rampa,'tipo',o.tipo,'contenedor',o.contenedor,
+      'tc',o.tipo_contenedor,'cliente',o.cliente_nombre,'transportista',o.transportista,'estado',o.estado,'sello',o.sello,'booking',o.booking,
+      'mercancia',o.mercancia,'inicio',o.inicio_op,'creado',o.creado_en,'flags',o.flags,'insp',o.inspeccion->>'result',
+      'lleno',coalesce(o.log_ops::text,'') ~ '(P100|100%|100 %)') order by o.creado_en)
+    from public.operaciones o where o.estado<>'EIR'),'[]'::jsonb);
+end $$;
+revoke all on function public.lm_rampas(uuid, text) from public, anon, authenticated;
+grant execute on function public.lm_rampas(uuid, text) to anon, authenticated;

@@ -651,6 +651,7 @@ const SRV=(()=>{
   return {on:on,key:on?C.key:'',cache:on?'dpw-lastmile-srv-'+C.key:'',get yo(){return yo;},get tok(){return tok;},get ultimo(){return ultimo;},get error(){return error;},
     entrar:entrar,salir:salir,arranque:arranque,estructura:estructura,programar:programar,sync:sync,reiniciar:reiniciar,subir:subir,bajar:bajar,pushAlta:pushAlta,
     aviso:(para,t,x,bk)=>{avQ.push({para:para,t:t,x:x,bk:bk||null});},
+    rampas:()=>rpc('lm_rampas',{p_token:tok,p_key:C.key}),
     clave:(a,n)=>rpc('lm_cambiar_clave',{p_token:tok,p_key:C.key,p_actual:a,p_nueva:n}),
     leidos:ids=>{if(tok)rpc('lm_avisos_leidos',{p_token:tok,p_key:C.key,p_ids:ids||null}).catch(()=>{});},
     prueba:espera=>fn({accion:'prueba',espera:espera||0}),
@@ -862,7 +863,82 @@ function cbox(x,isBuf){
     '<div class="ctag" style="background:'+bg+';color:'+col+'">'+(imp&&!post&&k==='ESPERA_RAMPA'?'ENT':st.s)+'</div>'+
     '<div class="cvert" style="flex-direction:column-reverse;gap:2px"><div class="ctext-v" style="color:'+(imp&&k!=='PEND_INSP'&&!post?'#0099e6':st.c)+';text-shadow:0 0 6px '+(imp&&k!=='PEND_INSP'&&!post?'rgba(0,153,230,.5)':st.g)+';flex:1;overflow:hidden">'+esc(c.number.replace(/\s/g,''))+'</div><div class="ctext-v" style="font-size:6.5px;color:var(--t3);letter-spacing:.3px;font-weight:600;flex:none">'+esc(CL(cli(x.b)).short)+'</div></div></div></div>';
 }
+/* En producción la vista Rampas es el muelle real de Control de Rampas (misma base), de solo lectura:
+   mismas bodegas, rampas, estados y colores. El demo sigue con su muelle simulado. */
+const RV_CFG={CLP:{rampas:6,buffer:16},MSL:{rampas:20,buffer:0}};
+const RV_ST={ESPERA_RAMPA:{l:'En espera de rampa',s:'ESPERA',c:'#f5a20b',g:'rgba(245,162,11,.4)'},EN_RAMPA:{l:'En rampa',s:'RAMPA',c:'rgba(255,255,255,.4)',g:'rgba(255,255,255,.15)'},
+  PEND_INSP:{l:'Pend. inspección',s:'INSP!',c:'#e5484d',g:'rgba(229,72,77,.5)'},INSPECCIONADO:{l:'Inspeccionado',s:'INSP OK',c:'#2fb380',g:'rgba(47,179,128,.5)'},
+  PROXIMO:{l:'Próximo cargue',s:'PROX.',c:'rgba(255,255,255,.6)',g:'rgba(255,255,255,.2)'},P20:{l:'20% en proceso',s:'20%',c:'#ff6830',g:'rgba(255,104,48,.4)'},
+  P50:{l:'50% en proceso',s:'50%',c:'#f5a20b',g:'rgba(245,162,11,.4)'},P100:{l:'100% completado',s:'100%',c:'#2fb380',g:'rgba(47,179,128,.5)'},
+  BUFFER_POST:{l:'En buffer',s:'BUFF',c:'rgba(255,255,255,.35)',g:'rgba(255,255,255,.1)'},ESPERA_TRANS:{l:'Espera transportista',s:'TRANS',c:'#f5a20b',g:'rgba(245,162,11,.3)'},
+  ESPERA_DOCS:{l:'Espera de docs',s:'DOCS',c:'#e5484d',g:'rgba(229,72,77,.4)'},TRANSITO:{l:'En tránsito a puerto',s:'TRÁNS.',c:'#6fb6c1',g:'rgba(111,182,193,.4)'},EN_PUERTO:{l:'En puerto',s:'PUERTO',c:'#2fb380',g:'rgba(47,179,128,.4)'}};
+const RV_RS=['ESPERA_RAMPA','EN_RAMPA','PEND_INSP','INSPECCIONADO','PROXIMO','P20','P50','P100','ESPERA_TRANS','ESPERA_DOCS'];
+let RV={at:0,ops:null,err:'',busy:false,firma:''};
+const rvReal=()=>SRV.on&&SRV.key==='dp_bridge';
+function rvCarga(){
+  if(RV.busy||!rvReal())return;RV.busy=true;
+  SRV.rampas().then(o=>{const f=JSON.stringify(o||[]),cambio=f!==RV.firma||!!RV.err;RV={at:Date.now(),ops:o||[],err:'',busy:false,firma:f};if(cambio&&ui.sec==='rampas')render();})
+    .catch(()=>{const habia=!!RV.err;RV.busy=false;RV.at=Date.now();RV.err='No se pudo leer Control de Rampas. Se reintenta solo.';if(!habia&&ui.sec==='rampas')render();});
+}
+setInterval(()=>{if(ui.sec==='rampas'&&ui.auth&&rvReal()&&!document.hidden)rvCarga();},20000);
+const rvDur=t=>{if(!t)return '';const m=Math.max(0,Math.floor((Date.now()-new Date(t).getTime())/60000));return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+'m';};
+function rvBox(o,isBuf){
+  const s=RV_ST[o.estado]||RV_ST.EN_RAMPA,post=o.estado==='BUFFER_POST',espera=o.estado==='ESPERA_DOCS'||o.estado==='ESPERA_TRANS';
+  const fillH=o.estado==='P20'?25:o.estado==='P50'?55:(o.estado==='P100'||(o.lleno&&espera))?100:5;
+  const fill=o.tipo==='ENTRADA'?'rgba(0,153,230,0.25)':o.estado==='P100'||post?'rgba(47,179,128,0.2)':'rgba(245,162,11,0.2)';
+  const sc={PEND_INSP:'pend-insp',INSPECCIONADO:'inspeccionado',PROXIMO:'proximo',P20:'p20',P50:'p50',P100:'p100',BUFFER_POST:'buffer-post'}[o.estado]||(o.tipo==='ENTRADA'?'entrada':'salida');
+  const tagBg=post?'rgba(47,179,128,.15)':o.tipo==='ENTRADA'?'rgba(0,153,230,.2)':'rgba(245,162,11,.15)',tagC=post?'#2fb380':o.tipo==='ENTRADA'?'#0099e6':'#f5a20b';
+  return '<div class="'+(isBuf?'bbox '+(post?'buffer-post':String(o.tipo||'').toLowerCase()):'cbox '+sc)+'" style="height:'+(isBuf?90:148)+'px" role="button" tabindex="0" aria-label="'+esc(o.contenedor+' · '+s.l)+'" data-act="rvtap" data-id="'+esc(o.id)+'">'+
+    '<div class="cfill" style="height:'+fillH+'%;background:'+fill+'"></div><div class="ccont"><div class="ctag" style="background:'+tagBg+';color:'+tagC+'">'+s.s+'</div>'+
+    '<div class="cvert" style="flex-direction:column-reverse;gap:2px"><div class="ctext-v" style="color:'+s.c+';text-shadow:0 0 6px '+s.g+';flex:1;overflow:hidden">'+esc(o.contenedor||'')+'</div>'+
+    '<div class="ctext-v" style="font-size:6.5px;color:var(--t3);letter-spacing:.3px;font-weight:600;flex:none">'+esc(String(o.cliente||'').slice(0,8).toUpperCase())+'</div>'+
+    (o.booking?'<div class="ctext-v" style="font-size:6.5px;color:var(--t2);letter-spacing:.3px;font-weight:700;flex:none">BK '+esc(o.booking)+'</div>':'')+'</div>'+
+    (!isBuf&&o.inicio?'<div class="ctimer">'+rvDur(o.inicio)+'</div>':'')+'</div></div>';
+}
+function rvMuelle(b,ops){
+  const cf=RV_CFG[b];let doors='<div class="wh-bl">'+b+'</div>',slots='';
+  for(let i=1;i<=cf.rampas;i++){const r='R'+i,o=ops.find(x=>x.bodega===b&&x.rampa===r&&RV_RS.indexOf(x.estado)>=0&&x.estado!=='ESPERA_RAMPA');
+    doors+='<div class="rdoor"><div class="dframe"><div class="dseal"></div><div class="dnum">'+r+'</div></div></div>';
+    slots+='<div class="rslot"><div class="rpipe"></div>'+(o?rvBox(o,false):'<div class="cbox libre"><div class="ccont"><div class="libre-plus">+</div><div class="libre-lbl">Libre</div></div></div>')+'<div class="chassis"><div class="wheel"></div><div class="wheel"></div></div></div>';}
+  let buf='';
+  if(cf.buffer){const bo=ops.filter(o=>o.bodega===b&&(o.estado==='ESPERA_RAMPA'||o.estado==='BUFFER_POST'||((o.estado==='ESPERA_TRANS'||o.estado==='ESPERA_DOCS')&&!o.rampa)));let bs='';
+    for(let i=1;i<=cf.buffer;i++){const o=bo[i-1];bs+='<div class="bslot"><div class="bpipe"></div>'+(o?rvBox(o,true):'<div class="bbox libre-b"></div>')+'<div class="bnum">B'+i+'</div></div>';}
+    buf='<div class="bzone"><div class="bzone-hdr"><div class="bzone-lbl">Buffer de espera</div>'+(bo.length?'<div class="bzone-pill">'+bo.length+' en cola</div>':'')+'</div><div class="bscroll"><div class="binner">'+bs+'</div></div></div>';}
+  else buf='<div class="bzone"><div class="no-buf" style="text-align:center;font-family:\'Barlow Condensed\',sans-serif;font-size:10px;letter-spacing:2px;color:var(--t3);padding:14px">'+b+' SIN ZONA BUFFER</div></div>';
+  return '<div class="dock-wrap"><div class="wh-wall"><div class="wh-inner">'+doors+'</div></div><div class="rscroll"><div class="rinner">'+slots+'</div></div><div class="dlane"><div class="dlane-lbl">ZONA DE MANIOBRA</div></div>'+buf+'</div>';
+}
+function vRampasVivo(){
+  if(!RV.busy&&Date.now()-RV.at>15000)setTimeout(rvCarga,0);
+  const ops=RV.ops||[],en=b=>ops.filter(o=>o.bodega===b),act=o=>RV_RS.indexOf(o.estado)>=0||o.estado==='BUFFER_POST';
+  // sin elección propia: la bodega donde hay movimiento (las dos si hay en ambas)
+  const vb=ui.rvB||(en('MSL').some(act)?(en('CLP').some(act)?'AMBAS':'MSL'):'CLP');
+  const bs=vb==='AMBAS'?['CLP','MSL']:[vb];
+  const vis=ops.filter(o=>bs.indexOf(o.bodega)>=0);
+  // contadores iguales a los de Control de Rampas: las dos bodegas
+  const enR=ops.filter(o=>o.rampa&&RV_RS.indexOf(o.estado)>=0&&o.estado!=='ESPERA_RAMPA'&&RV_CFG[o.bodega]),libres=RV_CFG.CLP.rampas+RV_CFG.MSL.rampas-enR.length;
+  const sb=(n,cls,l)=>'<div class="sbox"><div class="sn '+cls+'">'+n+'</div><div class="sl2">'+l+'</div></div>';
+  const post=vis.filter(o=>['TRANSITO','EN_PUERTO'].indexOf(o.estado)>=0||(['ESPERA_DOCS','ESPERA_TRANS'].indexOf(o.estado)>=0&&!o.rampa));
+  return '<section class="view"><div class="vhead"><div><h1 class="sc-title">Control de Rampas</h1><p class="sc-sub">El muelle tal como está en Control de Rampas, en vivo. Consulta: los cambios se hacen en Control de Rampas.</p></div>'+(ui.role==='bodega'?'<button class="btn-p btn-navy inl" data-act="sec" data-k="main">Ver bookings</button>':'')+'</div>'+
+   (RV.err?'<div class="abox warn"><div>'+esc(RV.err)+'</div></div>':'')+(RV.ops===null&&!RV.err?'<div class="muted">Leyendo Control de Rampas…</div>':'')+
+   '<div class="stats">'+sb(libres,'sl','Libres')+sb(enR.filter(o=>o.tipo==='ENTRADA').length,'en','Entrada')+sb(enR.filter(o=>o.tipo==='SALIDA').length,'sa','Salida')+sb(ops.filter(o=>o.estado==='ESPERA_RAMPA').length,'sa','Buffer')+sb(ops.filter(o=>RV_RS.indexOf(o.estado)<0&&o.estado!=='BUFFER_POST').length,'ok','Tránsito')+'</div>'+
+   '<div class="htabs rv-tabs" role="group" aria-label="Bodega">'+['CLP','MSL','AMBAS'].map(b=>'<button class="htab'+(vb===b?' active':'')+'" data-act="rvb" data-v="'+b+'" aria-pressed="'+(vb===b)+'">'+b+'</button>').join('')+'</div>'+
+   bs.map(b=>rvMuelle(b,ops)).join('')+
+   (post.length?'<div class="panel"><div class="rpt-sec-title">Seguimiento post-rampa</div>'+post.map(o=>'<button class="cm-it" data-act="rvtap" data-id="'+esc(o.id)+'"><span class="cm-h">'+esc(o.bodega)+'</span><i style="--k:'+(RV_ST[o.estado]||{}).c+'"></i><span class="cm-tx"><b>'+esc(o.contenedor)+' · '+esc((RV_ST[o.estado]||{l:o.estado}).l)+'</b><span>'+esc((o.booking?'BK '+o.booking+' · ':'')+(o.cliente||''))+'</span></span></button>').join('')+'</div>':'')+
+   '<p class="muted" style="font-size:12px">Actualizado '+(RV.at?hm(RV.at):'—')+' · se refresca cada 20 s.</p></section>';
+}
+function rvModal(id){
+  const o=(RV.ops||[]).find(x=>x.id===id);if(!o)return;const s=RV_ST[o.estado]||{l:o.estado};
+  let bk=null;state.bookings.some(b=>b.containers.some(c=>{if(c.number&&c.number.replace(/\W/g,'').toUpperCase()===String(o.contenedor||'').replace(/\W/g,'').toUpperCase()){bk=b;return true;}}));
+  const fila=(l,v)=>v?'<div><span class="flbl">'+l+'</span><div>'+esc(v)+'</div></div>':'';
+  openModal('<div class="sh-h"><div><span class="flbl">'+esc(o.bodega+(o.rampa?' · '+o.rampa:''))+'</span><h3 class="mtitle">'+esc(o.contenedor)+'</h3></div><button class="mclose" data-act="close" aria-label="Cerrar">×</button></div>'+
+   '<div class="sh-b form"><div class="abox inf"><div><b>'+esc(s.l)+'</b>'+(o.lleno&&(o.estado==='ESPERA_DOCS'||o.estado==='ESPERA_TRANS')?' · ya cargado al 100 %':'')+(o.inicio?' · desde hace '+rvDur(o.inicio):'')+'</div></div>'+
+   (o.mercancia?'<div class="abox suc"><div><b>'+(o.tipo==='ENTRADA'?'Mercancía a descargar':'Mercancía a cargar')+'</b><br>'+esc(o.mercancia)+'</div></div>':'')+
+   '<div class="grid2">'+fila('Booking',o.booking)+fila('Tipo',o.tipo+(o.tc?' · '+o.tc:''))+fila('Cliente',o.cliente)+fila('Transportista',o.transportista)+fila('Sello',o.sello)+fila('Inspección',o.insp==='apto'?'Apta':o.insp==='no-apto'?'No apta':o.insp==='parcial'?'Parcial':'')+'</div></div>'+
+   '<div class="sh-f">'+(bk?'<button class="btn-p btn-green inl" data-act="detail" data-id="'+bk.id+'">Ver booking en Ruter</button>':'')+'<button class="btn-p btn-navy inl" data-act="close">Cerrar</button></div>',true);
+}
+window.DPB_rampas={muelle:rvMuelle}; // para las pruebas
 function vRampas(){
+  if(rvReal())return vRampasVivo();
   const all=allC(),q=cola(),post=all.filter(x=>x.c.status==='bodega'),inR=all.filter(x=>x.c.status==='retiro'&&x.c.rampa);
   const pend=inR.filter(x=>x.c.ramp==='PEND_INSP').length;
   let doors='<div class="wh-bl">CLP</div>',slots='';
@@ -3456,6 +3532,8 @@ document.addEventListener('click',e=>{
    case 'demo':document.getElementById('lg-user').value=t.dataset.u;document.getElementById('lg-pass').value='demo';document.getElementById('lg-pass').focus();break;
    case 'logout':if(SRV.on){SRV.salir();state=seed();migrate();syncRef();setTimeout(()=>SRV.arranque(),0);}if(_tour){_tour=null;document.getElementById('tour').hidden=true;}closeModal();document.getElementById('toasts').innerHTML='';ui.auth=false;ui.user='';ui.chofer=null;ui.chV='';['lgForm','lg-chBtn','lg-bodBtn','lg-demoW'].forEach(i=>document.getElementById(i).hidden=false);document.getElementById('lgCh').hidden=true;lgB={paso:0};lgBodRender();ui.bodPer=null;ui.bkV='';save();render();break;
    case 'rtap':ov.dataset.detail='';rampModal(t.dataset.b,t.dataset.c);break;
+   case 'rvtap':ov.dataset.detail='';rvModal(t.dataset.id);break;
+   case 'rvb':ui.rvB=t.dataset.v;save(true);render();break;
    case 'rfree':ov.dataset.detail='';freeModal(t.dataset.r);break;
    case 'toRamp':{const b=B(t.dataset.b),c=b.containers.find(x=>x.id===t.dataset.c),r=t.dataset.r;
      if(rampOcc(r)){toast('La rampa '+r+' ya está ocupada.',true);break;}
