@@ -3,7 +3,7 @@ module.exports={nombre:'Bitácora, calendario y reportes',async run({browser,ok,
   const p=await L.abrir(browser);await L.login(p,'admin');
   await L.sec(p,'bit');ok(await L.hay(p,'#bitU')&&await L.hay(p,'#bitD'),'bitácora con filtros de usuario y día');
   ok(/creó|confirmó/.test(await L.texto(p)),'bitácora con movimientos');
-  await L.sec(p,'cal');ok(await L.hay(p,'.cal-ev'),'calendario semanal con eventos');
+  await L.sec(p,'cal');await L.act(p,'calv',{v:'semana'});ok(await L.hay(p,'.cal-ev'),'calendario semanal con eventos');
   await L.act(p,'calv',{v:'dia'});ok(await L.hay(p,'.view'),'vista de día');await L.act(p,'calv',{v:'semana'});
   await L.act(p,'calw',{v:'1'});await L.act(p,'calw',{v:'-1'});await L.act(p,'calw',{v:'0'});ok(await L.hay(p,'.view'),'navega semanas');
   await L.sec(p,'reportes');const t=await L.texto(p);

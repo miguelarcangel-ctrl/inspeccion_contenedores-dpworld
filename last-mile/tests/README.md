@@ -39,6 +39,7 @@ Si `require('playwright')` no se encuentra, usar `NODE_PATH=/opt/node22/lib/node
 | 33 Exportación completada al entregar | En exportación el ciclo termina al entregar el lleno en puerto: el booking pasa a Completados (cuenta 2/2) sin marcar «Devuelto»; con uno en tránsito sigue abierto. |
 | 34 Equipos sin pisarse | Dos equipos en el servidor de pruebas: uno sin conexión (teléfono dormido) marca un documento mientras el otro adjunta un archivo; al volver, la app trae primero lo del servidor y mezcla campo por campo: quedan la marca y el adjunto (antes el equipo dormido borraba el adjunto). Necesita red. |
 | 35 Cargado esperando documentos | Cuando Rampas deja un contenedor al 100 % en «Espera de docs», Ruter lo muestra «Cargado · esperando documentos» en el tablero y el detalle (con la rampa donde sigue), no «Listo · asignar chofer»; una carga completa sin espera no cambia |
+| 36 Calendario por mes | En PC y celular: la vista por defecto es el mes con barras de color por día (retiro, entrega, bodega, plazos); al tocar un día se listan abajo sus cosas con hora y color; abre el booking; cambia de mes y vuelve a hoy; Semana y Día siguen |
 
 Cómo están hechas: el script de la app vive dentro de una IIFE, así que las pruebas actúan como un usuario (botones con `data-act`, campos del formulario) y leen o preparan datos en `localStorage` (`lib.js`: `act`, `st`, `mod`). Cada tarea nueva del plan agrega su grupo aquí y todo debe quedar en verde antes de fusionar.
 

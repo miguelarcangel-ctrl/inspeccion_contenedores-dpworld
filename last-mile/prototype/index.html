@@ -1044,12 +1044,46 @@ function calPend(){
 function calHint(){
   return {cliente:'Ventanas, plazos, retiros programados y turnos en bodega.',transportista:'Toca una ventana o una cita para agendar o reprogramar el retiro.',bodega:'Toca una llegada para asignar rampa y hora.',admin:'Vista completa de ventanas, citas de retiro y turnos de rampa.'}[ui.role];
 }
+const calVista=()=>ui.calView==='semana'||ui.calView==='dia'?ui.calView:'mes';
 function calToggle(){
-  // en PC se elige; en celular siempre es la vista de un día
-  return window.innerWidth<640?'':'<div class="htabs" role="group" aria-label="Vista"><button class="htab'+(ui.calView==='dia'?'':' active')+'" data-act="calv" data-v="semana" aria-pressed="'+(ui.calView!=='dia')+'">Semana</button><button class="htab'+(ui.calView==='dia'?' active':'')+'" data-act="calv" data-v="dia" aria-pressed="'+(ui.calView==='dia')+'">Día</button></div>';
+  const v=calVista();
+  return '<div class="htabs" role="group" aria-label="Vista">'+[['mes','Mes'],['semana','Semana'],['dia','Día']].map(x=>'<button class="htab'+(v===x[0]?' active':'')+'" data-act="calv" data-v="'+x[0]+'" aria-pressed="'+(v===x[0])+'">'+x[1]+'</button>').join('')+'</div>';
+}
+// lo que hay en un día, con el color de su tipo: retiro (ventana o cita), entrega, bodega (turno de rampa) y plazos (según su estado)
+const CAL_COL={ret:'Retiro',ent:'Entrega',bod:'Bodega',ok:'Plazo a tiempo',warn:'Plazo en riesgo',bad:'Plazo vencido'};
+function calDiaItems(d,scope,ev){
+  const de=d+DAY,r=ui.role,o=[];
+  const cuando=(a,z)=>a>=d&&z<=de?hm(a)+' – '+hm(z):a>=d?'Desde '+hm(a):z<=de?'Hasta '+hm(z):'Todo el día';
+  scope.forEach(x=>{const b=x.b;[[b.pickFrom,b.pickTo,'ret',isImpo(b)?'Ventana de retiro lleno':'Ventana de retiro de vacío'],[b.delFrom,b.delTo,'ent',isImpo(b)?'Ventana de devolución del vacío':'Ventana de entrega en puerto']].forEach(w=>{
+    if(w[1]>d&&w[0]<de)o.push({col:w[2],ord:w[0]<d?0:w[0],hora:w[0]<d&&w[1]>de?'Todo el día':w[0]>=d?hm(w[0]):'—',t:w[3]+' · '+b.ref,sub:cuando(w[0],w[1])+' · '+b.qty+' × '+b.size,act:'data-act="calbk" data-id="'+b.id+'"'});});});
+  ev.filter(e=>e.at<de&&e.at+e.dur>d).forEach(e=>{const n=e.cs.length,who=(r==='bodega'||OPS(r))&&e.cs[0]&&e.cs[0].carrierId?' · '+shortCN(e.cs[0].carrierId):'';
+    if(e.type==='lim')return o.push({col:e.lv,ord:e.to,hora:hm(e.to),t:'Plazo: '+e.l+' · '+e.b.ref,sub:'Vence '+hm(e.to)+' · '+n+' pendiente'+(n>1?'s':''),act:'data-act="calbk" data-id="'+e.b.id+'"'});
+    const t1=e.type==='cita'?(r==='cliente'?'Retiro programado':isImpo(e.b)?'Cita de retiro lleno':'Cita de retiro de vacío'):(r==='cliente'?(isImpo(e.b)?'Descarga en bodega':'Carga en bodega'):(e.rampas.length>1?'Turno en rampas ':'Turno en rampa ')+e.rampa);
+    o.push({col:e.type==='cita'?'ret':'bod',ord:e.at,hora:hm(e.at),t:(e.done?'Hecho · ':'')+t1+' · '+e.b.ref,sub:hm(e.at)+' – '+hm(e.at+e.dur)+' · '+n+' cont.'+who,done:e.done,act:'data-act="calev" data-type="'+e.type+'" data-b="'+e.b.id+'" data-at="'+e.at+'"'});});
+  return o.sort((a,z)=>a.ord-z.ord);
+}
+function vCalMes(){
+  const now=Date.now(),today=dayStart(now),P=t=>new Date(t-5*HOUR),hoy=P(now),scope=calScope(),ev=calEvents(scope);
+  const first=Date.UTC(hoy.getUTCFullYear(),hoy.getUTCMonth()+(ui.calMo||0),1)+5*HOUR,fm=P(first).getUTCMonth();
+  const next=Date.UTC(P(first).getUTCFullYear(),fm+1,1)+5*HOUR,g0=first-P(first).getUTCDay()*DAY,semanas=Math.ceil((next-g0)/DAY/7);
+  let sel=ui.calSel;if(!(sel>=g0&&sel<g0+semanas*7*DAY))sel=today>=first&&today<next?today:first;
+  const ORD=['ret','ent','bod','bad','warn','ok'];
+  const celdas=Array.from({length:semanas*7},(_,i)=>{const d=g0+i*DAY,it=calDiaItems(d,scope,ev),cols=ORD.filter(k=>it.some(x=>x.col===k)).slice(0,3),dm=P(d);
+    return '<button type="button" class="cm-d'+(dm.getUTCMonth()!==fm?' fuera':'')+(dm.getUTCDay()===0?' dom':'')+(d===today?' hoy':'')+(d===sel?' sel':'')+'" data-act="calsel" data-v="'+d+'" aria-pressed="'+(d===sel)+'" aria-label="'+esc(dm.getUTCDate()+' · '+(it.length?it.length+' cosas':'sin nada'))+'"><b>'+dm.getUTCDate()+'</b><span class="cm-bars">'+cols.map(k=>'<i class="k-'+k+'"></i>').join('')+'</span></button>';}).join('');
+  const items=calDiaItems(sel,scope,ev),sd=P(sel);
+  const lista=items.length?items.map(x=>'<button type="button" class="cm-it'+(x.done?' done':'')+'" '+x.act+'><span class="cm-h">'+esc(x.hora)+'</span><i class="k-'+x.col+'"></i><span class="cm-tx"><b>'+esc(x.t)+'</b><span>'+esc(x.sub)+'</span></span></button>').join(''):'<div class="cal-none">Nada programado este día.</div>';
+  const mes=new Date(first).toLocaleDateString('es-PA',{timeZone:'America/Panama',month:'long',year:'numeric'});
+  const dsem=new Date(sel).toLocaleDateString('es-PA',{timeZone:'America/Panama',weekday:'short'}).replace('.','');
+  return '<section class="view"><div class="vhead"><div><h1 class="sc-title">Calendario</h1><p class="sc-sub">'+calHint()+'</p></div>'+calToggle()+'</div>'+calPend()+
+   '<div class="panel cm"><div class="cm-bar"><button class="cd-nav" data-act="calmo" data-v="-1" aria-label="Mes anterior">‹</button><h2 class="cm-mes">'+esc(mes)+'</h2><button class="cd-nav" data-act="calmo" data-v="1" aria-label="Mes siguiente">›</button>'+(ui.calMo||sel!==today?'<button class="htab" data-act="calmo" data-v="0">Hoy</button>':'')+'</div>'+
+   '<div class="cm-sem">'+['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'].map((x,i)=>'<span'+(i===0?' class="dom"':'')+'>'+x+'</span>').join('')+'</div>'+
+   '<div class="cm-grid">'+celdas+'</div>'+
+   '<div class="cm-leg">'+['ret','ent','bod','ok','warn','bad'].map(k=>'<span><i class="k-'+k+'"></i>'+CAL_COL[k]+'</span>').join('')+'</div></div>'+
+   '<div class="panel cm-dia"><div class="cm-dt"><b>'+sd.getUTCDate()+'</b><span>'+esc(dsem)+'</span>'+(sel===today?'<span class="cli-badge tr">Hoy</span>':'')+'<span class="muted" style="margin-left:auto;font-size:12px">'+items.length+(items.length===1?' cosa':' cosas')+'</span></div>'+lista+'</div></section>';
 }
 function vCal(){
-  if(window.innerWidth<640||ui.calView==='dia')return vCalDia();
+  if(calVista()==='mes')return vCalMes();
+  if(calVista()==='dia')return vCalDia();
   const ws=calWeek(),we=ws+7*DAY,now=Date.now(),r=ui.role,scope=calScope(),today=dayStart(now);
   const inWk=(a,z)=>z>ws&&a<we, px=t=>Math.max(0,Math.min(100,(t-ws)/(7*DAY)*100));
   const rows=scope.filter(x=>inWk(x.b.pickFrom,x.b.pickTo)||inWk(x.b.delFrom,x.b.delTo)).sort((a,b)=>a.b.pickFrom-b.b.pickFrom);
@@ -3449,6 +3483,8 @@ document.addEventListener('click',e=>{
    case 'cald':ui.calD=parseInt(t.dataset.v,10);save();render();break;
    case 'calw':ui.calW=t.dataset.v==='0'?0:(ui.calW||0)+parseInt(t.dataset.v,10);if(t.dataset.v==='0')delete ui.calD;save();render();break;
    case 'calv':ui.calView=t.dataset.v;save();render();break;
+   case 'calmo':ui.calMo=t.dataset.v==='0'?0:(ui.calMo||0)+parseInt(t.dataset.v,10);delete ui.calSel;save();render();break;
+   case 'calsel':ui.calSel=+t.dataset.v;save();render();break;
    case 'agenda':ov.dataset.detail='';agendaForm(t.dataset.id,t.dataset.at||null);break;
    case 'citaSave':citaSave(t.dataset.id,t.dataset.at||null);break;
    case 'citaDel':{const b=B(t.dataset.id),cs=b.containers.filter(c=>c.carrierId===ui.carrier&&c.status==='asignado'&&c.cita&&c.cita.at===+t.dataset.at);
