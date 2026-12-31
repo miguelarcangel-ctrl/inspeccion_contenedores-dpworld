@@ -66,12 +66,12 @@ Sin `servidor.js`, abriendo el archivo directo, con `?local=1` o con `?demo` (la
 
 ## Conexión con Control de Rampas (`rampas.sql`)
 
-Ruter y la app de Rampas (`index.html` en la raíz) comparten la base de Supabase. Dos disparadores las conectan; ya están instalados en producción (migraciones `ruter_rampas_conexion` `ruter_rampas_trae_estado_al_escribir_numero`, `rampas_booking_mercancia_columnas` y `rampas_booking_mercancia_desde_ruter`).
+Ruter y la app de Rampas (`index.html` en la raíz) comparten la base de Supabase. Dos disparadores las conectan; ya están instalados en producción (migraciones `ruter_rampas_conexion` `ruter_rampas_trae_estado_al_escribir_numero`, `rampas_booking_mercancia_columnas` `rampas_booking_mercancia_desde_ruter` y `ruter_cargado_esperando_documentos`).
 
 | Sentido | Cuándo | Qué hace |
 |---|---|---|
 | Ruter → Rampas | El chofer marca «Entregado en bodega» (o se escribe el número de uno que ya llegó) | Crea la operación en Rampas: «En espera de rampa», SALIDA en exportación / ENTRADA en importación, con número, cliente, transportista, chofer y placa. No duplica si el contenedor ya está en Rampas. |
-| Rampas → Ruter | Bodega mueve la operación en Rampas | En rampa, inspeccionado, 20 % o 50 % → «Cargando» (o «Descargando») con la rampa; inspección no apta → «No se puede cargar»; 100 % o un paso posterior → «Carga completa» y etapa «Cargado en bodega»; el sello de Rampas llena el de Ruter (si no coincide, lo anota en la bitácora). Si el contenedor llega a Rampas sin que el chofer lo marcara, Ruter registra la llegada. |
+| Rampas → Ruter | Bodega mueve la operación en Rampas | En rampa, inspeccionado, 20 % o 50 % → «Cargando» (o «Descargando») con la rampa; inspección no apta → «No se puede cargar»; 100 % o un paso posterior → «Carga completa» y etapa «Cargado en bodega»; 100 % y luego «Espera de docs» → «Cargado · esperando documentos» (sigue en su rampa) hasta que bodega lo manda a puerto o a buffer; una espera sin haber llegado al 100 % no cuenta como cargado; el sello de Rampas llena el de Ruter (si no coincide, lo anota en la bitácora). Si el contenedor llega a Rampas sin que el chofer lo marcara, Ruter registra la llegada. |
 | Booking y mercancía en Rampas | Se registra o edita una operación en Rampas | Si el contenedor está en Ruter, Rampas toma su booking; con el booking (de Ruter o escrito a mano) toma la mercancía («Mercancía / carga» del booking). Lo que bodega escribe a mano no se pisa. |
 | Rampas → Ruter (tarde) | Se escribe o corrige en Ruter el número de un contenedor que bodega ya registró en Rampas, o se corrige el número en Rampas | Trae a Ruter lo que ya tiene Rampas: llegada con la hora en que bodega lo registró, rampa, inspección, carga y sello. No crea otra operación en Rampas. |
 

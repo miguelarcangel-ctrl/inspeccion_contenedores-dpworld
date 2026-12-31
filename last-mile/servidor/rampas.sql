@@ -5,7 +5,8 @@
 --   se trae lo que ya tiene Rampas (llegada con la hora de Rampas, rampa, inspección, carga y sello).
 -- Rampas → Ruter: lo que bodega hace en Rampas vuelve al contenedor de Ruter:
 --   en rampa / inspeccionado / 20 % / 50 % → «Cargando» (o «Descargando»); inspección no apta → «No se puede cargar»;
---   100 % (o cualquier paso posterior) → «Carga completa» y etapa «Cargado en bodega»; el sello de Rampas llena el de Ruter.
+--   100 % (o cualquier paso posterior) → «Carga completa» y etapa «Cargado en bodega»; el sello de Rampas llena el de Ruter;
+--   100 % y «Espera de docs» → «Cargado · esperando documentos» (sigue en su rampa); a puerto o buffer → «Carga completa».
 -- Todas las escrituras en Ruter pasan por lm_aplicar (marcas con hora del servidor y bitácora).
 -- La clave de Ruter es dp_bridge; las pruebas usan set_config('rt.key','dp_bridge_test',true) dentro de una transacción.
 
@@ -77,7 +78,7 @@ create trigger rt_ruter_a_rampas after insert or update of data on public.lm_con
 create or replace function public.rt_op_a_ruter(op public.operaciones, nueva boolean) returns void language plpgsql security definer set search_path='' as $$
 declare n text := public.rt_norm(op.contenedor); c public.lm_contenedores; b public.lm_bookings; d jsonb; imp boolean; carga boolean;
   ms bigint := public.lm_ms(); st text; est text; fin boolean; noapto boolean; be text; txt text[] := '{}'; s public.lm_sesiones;
-  sello text := upper(trim(coalesce(op.sello,''))); hist jsonb;
+  sello text := upper(trim(coalesce(op.sello,''))); hist jsonb; bf text;
   -- llegada: la hora en que bodega registró el contenedor en Rampas (si se trae tarde, no la hora de ahora)
   ll bigint := least(public.lm_ms(), coalesce((extract(epoch from op.creado_en)*1000)::bigint, public.lm_ms()));
 begin
@@ -89,8 +90,9 @@ begin
   imp := coalesce(b.data->>'tipo','')='impo'; d := c.data; st := d->>'status'; est := op.estado;
   -- una ENTRADA en una exportación es solo la llegada del vacío; la carga es la SALIDA (al revés en importación)
   carga := (not imp and op.tipo='SALIDA') or (imp and op.tipo='ENTRADA');
-  fin := est in ('P100','BUFFER_POST','ESPERA_DOCS','ESPERA_TRANS','TRANSITO','EN_PUERTO')
-         or (est='EIR' and coalesce(op.log_ops::text,'') ~ '(P100|100%|100 %)');
+  -- en espera (documentos o transportista) solo cuenta como cargado si antes llegó al 100 %
+  fin := est in ('P100','BUFFER_POST','TRANSITO','EN_PUERTO')
+         or (est in ('EIR','ESPERA_DOCS','ESPERA_TRANS') and coalesce(op.log_ops::text,'') ~ '(P100|100%|100 %)');
   noapto := coalesce(op.inspeccion->>'result','')='no-apto';
   hist := case when jsonb_typeof(d->'bod'->'hist')='array' then d->'bod'->'hist' else '[]' end;
 
@@ -105,15 +107,23 @@ begin
     txt := txt || ('llegó a bodega'||coalesce(' · '||op.bodega,''));
   end if;
 
+  -- cargado al 100 % pero esperando documentos: sigue en su rampa y Ruter lo muestra «Cargado · esperando documentos»
+  bf := case when fin and est='ESPERA_DOCS' and not imp then 'esp_docs' else 'completa' end;
+  if carga and st='bodega' and fin and coalesce(d->'bod'->>'estado','') in ('completa','esp_docs') and d->'bod'->>'estado'<>bf then
+    hist := hist || jsonb_build_array(jsonb_build_object('e',bf,'at',ms,'u','Rampas'));
+    d := jsonb_set(d,'{bod}',coalesce(d->'bod','{}') || jsonb_build_object('estado',bf,'desde',ms,'motivo','','hist',hist));
+    d := d || jsonb_build_object('ramp',case when bf='esp_docs' then est end,'rampa',case when bf='esp_docs' then op.rampa end);
+    txt := txt || (case when bf='esp_docs' then 'cargado · esperando documentos' else 'documentos listos · sale de '||coalesce(op.rampa,'la rampa') end);
+  end if;
   if carga and st='retiro' then
     if fin then
       d := jsonb_set(d,'{status}','"bodega"');
       d := jsonb_set(d,'{t}',coalesce(case when jsonb_typeof(d->'t')='object' then d->'t' end,'{}') || jsonb_build_object('bodega',ms));
       if coalesce(d->'tramos'->0->>'ent','null')='null' then d := jsonb_set(d,'{tramos,0,ent}',to_jsonb(ms)); end if;
-      hist := hist || jsonb_build_array(jsonb_build_object('e','completa','at',ms,'u','Rampas'));
-      d := jsonb_set(d,'{bod}',coalesce(d->'bod','{}') || jsonb_build_object('estado','completa','desde',ms,'motivo','','hist',hist));
-      d := d || jsonb_build_object('ramp',null,'rampa',null);
-      txt := txt || (case when imp then 'descarga completa' else 'carga completa' end);
+      hist := hist || jsonb_build_array(jsonb_build_object('e',bf,'at',ms,'u','Rampas'));
+      d := jsonb_set(d,'{bod}',coalesce(d->'bod','{}') || jsonb_build_object('estado',bf,'desde',ms,'motivo','','hist',hist));
+      d := d || jsonb_build_object('ramp',case when bf='esp_docs' then est end,'rampa',case when bf='esp_docs' then op.rampa end);
+      txt := txt || (case when imp then 'descarga completa' when bf='esp_docs' then 'carga completa · esperando documentos' else 'carga completa' end);
     elsif est in ('EN_RAMPA','PEND_INSP','INSPECCIONADO','PROXIMO','P20','P50') then
       be := case when noapto then (case when imp then 'no_desc' else 'no_carga' end) else (case when imp then 'descargando' else 'cargando' end) end;
       if coalesce(d->'bod'->>'estado','')<>be then
