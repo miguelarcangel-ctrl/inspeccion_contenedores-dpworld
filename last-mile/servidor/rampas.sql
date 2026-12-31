@@ -1,6 +1,8 @@
 -- ===== Conexión Ruter ↔ Control de Rampas (misma base de Supabase) =====
 -- Ruter → Rampas: cuando el chofer marca «Entregado en bodega» (tramo 1 con hora de entrega), el contenedor
 --   aparece en Rampas como «En espera de rampa» con número, cliente, transportista, chofer y placa.
+-- Si bodega registró el contenedor en Rampas antes de que su número estuviera en Ruter, al escribir el número en Ruter
+--   se trae lo que ya tiene Rampas (llegada con la hora de Rampas, rampa, inspección, carga y sello).
 -- Rampas → Ruter: lo que bodega hace en Rampas vuelve al contenedor de Ruter:
 --   en rampa / inspeccionado / 20 % / 50 % → «Cargando» (o «Descargando»); inspección no apta → «No se puede cargar»;
 --   100 % (o cualquier paso posterior) → «Carga completa» y etapa «Cargado en bodega»; el sello de Rampas llena el de Ruter.
@@ -16,9 +18,16 @@ create or replace function public.rt_key() returns text language sql stable set 
 -- Ruter → Rampas
 create or replace function public.rt_ruter_a_rampas() returns trigger language plpgsql security definer set search_path='' as $$
 declare n text := public.rt_norm(new.data->>'number'); b public.lm_bookings; imp boolean; ent text; oent text;
-  cli text; cliid uuid; car text; bod text; tam text; oid text; ref text;
+  cli text; cliid uuid; car text; bod text; tam text; oid text; ref text; o public.operaciones;
 begin
   if new.key<>public.rt_key() or new.borrado then return new; end if;
+  -- el número recién escrito (o cambiado) ya está en Rampas: se trae su estado a Ruter
+  if length(n)=11 and coalesce(new.data->>'status','') in ('retiro','bodega')
+     and (tg_op='INSERT' or public.rt_norm(old.data->>'number') is distinct from n) then
+    select * into o from public.operaciones x where public.rt_norm(x.contenedor)=n
+      and (x.estado not in ('EIR','EN_PUERTO','TRANSITO') or x.creado_en > now()-interval '2 days') order by x.creado_en desc limit 1;
+    if o.id is not null then perform public.rt_op_a_ruter(o,false); return new; end if;
+  end if;
   if coalesce(new.data->>'status','')<>'retiro' or length(n)<>11 then return new; end if;
   ent := new.data->'tramos'->0->>'ent';
   if ent is null or ent='null' then return new; end if;
@@ -58,36 +67,37 @@ drop trigger if exists rt_ruter_a_rampas on public.lm_contenedores;
 create trigger rt_ruter_a_rampas after insert or update of data on public.lm_contenedores
   for each row execute function public.rt_ruter_a_rampas();
 
--- Rampas → Ruter
-create or replace function public.rt_rampas_a_ruter() returns trigger language plpgsql security definer set search_path='' as $$
-declare n text := public.rt_norm(new.contenedor); c public.lm_contenedores; b public.lm_bookings; d jsonb; imp boolean; carga boolean;
+-- Rampas → Ruter: aplica una operación de Rampas al contenedor de Ruter con el mismo número.
+-- nueva = la operación se acaba de crear (la que crea Ruter al llegar no vuelve a marcar la llegada).
+create or replace function public.rt_op_a_ruter(op public.operaciones, nueva boolean) returns void language plpgsql security definer set search_path='' as $$
+declare n text := public.rt_norm(op.contenedor); c public.lm_contenedores; b public.lm_bookings; d jsonb; imp boolean; carga boolean;
   ms bigint := public.lm_ms(); st text; est text; fin boolean; noapto boolean; be text; txt text[] := '{}'; s public.lm_sesiones;
-  sello text := upper(trim(coalesce(new.sello,''))); hist jsonb;
+  sello text := upper(trim(coalesce(op.sello,''))); hist jsonb;
+  -- llegada: la hora en que bodega registró el contenedor en Rampas (si se trae tarde, no la hora de ahora)
+  ll bigint := least(public.lm_ms(), coalesce((extract(epoch from op.creado_en)*1000)::bigint, public.lm_ms()));
 begin
-  if length(n)<>11 then return new; end if;
-  if tg_op='UPDATE' and old.estado is not distinct from new.estado and old.sello is not distinct from new.sello
-     and old.rampa is not distinct from new.rampa and old.inspeccion is not distinct from new.inspeccion then return new; end if;
+  if length(n)<>11 then return; end if;
   select * into c from public.lm_contenedores where key=public.rt_key() and not borrado and public.rt_norm(data->>'number')=n
     and data->>'status' in ('retiro','bodega') order by v desc limit 1;
-  if c.id is null then return new; end if;
+  if c.id is null then return; end if;
   select * into b from public.lm_bookings where key=c.key and id=c.booking_id;
-  imp := coalesce(b.data->>'tipo','')='impo'; d := c.data; st := d->>'status'; est := new.estado;
+  imp := coalesce(b.data->>'tipo','')='impo'; d := c.data; st := d->>'status'; est := op.estado;
   -- una ENTRADA en una exportación es solo la llegada del vacío; la carga es la SALIDA (al revés en importación)
-  carga := (not imp and new.tipo='SALIDA') or (imp and new.tipo='ENTRADA');
+  carga := (not imp and op.tipo='SALIDA') or (imp and op.tipo='ENTRADA');
   fin := est in ('P100','BUFFER_POST','ESPERA_DOCS','ESPERA_TRANS','TRANSITO','EN_PUERTO')
-         or (est='EIR' and coalesce(new.log_ops::text,'') ~ '(P100|100%|100 %)');
-  noapto := coalesce(new.inspeccion->>'result','')='no-apto';
+         or (est='EIR' and coalesce(op.log_ops::text,'') ~ '(P100|100%|100 %)');
+  noapto := coalesce(op.inspeccion->>'result','')='no-apto';
   hist := case when jsonb_typeof(d->'bod'->'hist')='array' then d->'bod'->'hist' else '[]' end;
 
   -- llegada a bodega (si el chofer no la marcó en Ruter)
   if st='retiro' and coalesce(d->'tramos'->0->>'ent','null')='null'
-     and not (tg_op='INSERT' and coalesce(new.log_ops::text,'') like '%desde Ruter%') then
+     and not (nueva and coalesce(op.log_ops::text,'') like '%desde Ruter%') then
     d := jsonb_set(d,'{tramos}',coalesce(case when jsonb_typeof(d->'tramos')='array' and jsonb_array_length(d->'tramos')>0 then d->'tramos' end,
           jsonb_build_array(jsonb_build_object('carrierId',d->'carrierId','driver',coalesce(d->>'driver',''),'plate',coalesce(d->>'plate','')))));
-    d := jsonb_set(d,'{tramos,0,ent}',to_jsonb(ms));
-    hist := hist || jsonb_build_array(jsonb_build_object('e','llego','at',ms,'u','Rampas'));
-    d := jsonb_set(d,'{bod}',coalesce(d->'bod','{}') || jsonb_build_object('estado','llego','desde',ms,'motivo','','hist',hist));
-    txt := txt || ('llegó a bodega'||coalesce(' · '||new.bodega,''));
+    d := jsonb_set(d,'{tramos,0,ent}',to_jsonb(ll));
+    hist := hist || jsonb_build_array(jsonb_build_object('e','llego','at',ll,'u','Rampas'));
+    d := jsonb_set(d,'{bod}',coalesce(d->'bod','{}') || jsonb_build_object('estado','llego','desde',ll,'motivo','','hist',hist));
+    txt := txt || ('llegó a bodega'||coalesce(' · '||op.bodega,''));
   end if;
 
   if carga and st='retiro' then
@@ -103,10 +113,10 @@ begin
       be := case when noapto then (case when imp then 'no_desc' else 'no_carga' end) else (case when imp then 'descargando' else 'cargando' end) end;
       if coalesce(d->'bod'->>'estado','')<>be then
         hist := hist || jsonb_build_array(jsonb_build_object('e',be,'at',ms,'u','Rampas','m',case when noapto then 'Inspección no apta en rampa' end));
-        d := jsonb_set(d,'{bod}',coalesce(d->'bod','{}') || jsonb_build_object('estado',be,'desde',ms,'motivo',case when noapto then 'Inspección no apta en rampa '||coalesce(new.rampa,'') else '' end,'hist',hist));
-        txt := txt || (case when noapto then 'inspección no apta' else (case when imp then 'descargando' else 'cargando' end) end || coalesce(' en '||new.rampa,''));
+        d := jsonb_set(d,'{bod}',coalesce(d->'bod','{}') || jsonb_build_object('estado',be,'desde',ms,'motivo',case when noapto then 'Inspección no apta en rampa '||coalesce(op.rampa,'') else '' end,'hist',hist));
+        txt := txt || (case when noapto then 'inspección no apta' else (case when imp then 'descargando' else 'cargando' end) end || coalesce(' en '||op.rampa,''));
       end if;
-      d := d || jsonb_build_object('ramp',est,'rampa',new.rampa);
+      d := d || jsonb_build_object('ramp',est,'rampa',op.rampa);
     end if;
   end if;
 
@@ -115,11 +125,21 @@ begin
     elsif upper(d->>'seal')<>sello then txt := txt || ('sello en rampa '||sello||' distinto al registrado '||(d->>'seal')); end if;
   end if;
 
-  if d=c.data and cardinality(txt)=0 then return new; end if;
+  if d=c.data and cardinality(txt)=0 then return; end if;
   s := row(gen_random_uuid(),c.key,'Rampas','bodega',null,null,now(),now())::public.lm_sesiones;
   perform public.lm_aplicar(s, jsonb_build_object(
     'contenedores', case when d=c.data then '[]'::jsonb else jsonb_build_array(jsonb_build_object('id',c.id,'booking_id',c.booking_id,'data',d)) end,
-    'log', case when cardinality(txt)>0 then jsonb_build_array(jsonb_build_object('at',ms,'t','Rampas: '||array_to_string(txt,', ')||' · '||coalesce(b.data->>'ref','')||' #'||coalesce(d->>'seq','')||' ('||n||')','u','Rampas','r','bodega','refs',jsonb_build_array(n))) else '[]'::jsonb end), true);
+    'log', case when cardinality(txt)>0 then jsonb_build_array(jsonb_build_object('at',ms,'t','Rampas: '||array_to_string(txt,', ')||' · '||coalesce(b.data->>'ref','')||' #'||coalesce(d->>'seq','')||' ('||n||')','u','Rampas','r','bodega','refs',jsonb_build_array(n))) else '[]'::jsonb end),
+    -- en vivo el servidor pone la hora; si se trae tarde se guarda la hora real de llegada de Rampas
+    ll >= ms - 300000);
+end $$;
+
+create or replace function public.rt_rampas_a_ruter() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if tg_op='UPDATE' and old.estado is not distinct from new.estado and old.sello is not distinct from new.sello
+     and old.rampa is not distinct from new.rampa and old.inspeccion is not distinct from new.inspeccion
+     and public.rt_norm(old.contenedor) is not distinct from public.rt_norm(new.contenedor) then return new; end if;
+  perform public.rt_op_a_ruter(new, tg_op='INSERT');
   return new;
 -- un error de la conexión nunca impide guardar en Rampas
 exception when others then raise warning 'rt_rampas_a_ruter: %', sqlerrm; return new;
@@ -131,3 +151,4 @@ create trigger rt_rampas_a_ruter after insert or update on public.operaciones
 
 revoke all on function public.rt_ruter_a_rampas() from public, anon, authenticated;
 revoke all on function public.rt_rampas_a_ruter() from public, anon, authenticated;
+revoke all on function public.rt_op_a_ruter(public.operaciones, boolean) from public, anon, authenticated;
