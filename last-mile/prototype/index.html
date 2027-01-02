@@ -3337,7 +3337,8 @@ function bkCol(b,cs){
   if(cs.every(c=>cerrado(b,c)))return 'done';
   if(cs.some(c=>I(c)<=IDX.confirmado))return 'cubrir';
   const m=Math.min.apply(null,cs.map(I));
-  if(m===IDX.asignado)return 'retirar';
+  // pasa a «En operación» con el primer contenedor retirado (los demás siguen por retirar dentro de la operación)
+  if(cs.every(c=>I(c)<=IDX.asignado))return 'retirar';
   if(isImpo(b)?m>=IDX.transito:m>=IDX.entregado)return 'cerrar';
   return 'oper';
 }
@@ -3352,7 +3353,7 @@ function bkItem(b,role,cs){
     lines:['<span>'+(cs&&cs.length?cs.length+' de ':'')+b.qty+' × '+esc(b.size)+'</span><span class="muted">'+esc(b.naviera)+'</span>',
       (()=>{const nx=limites(b,cs&&cs.length?cs:null).find(m=>m.pend);return !nx||p.done?'<span class="muted">'+p.l+' · '+fCorto(p.end)+'</span>':'<span class="muted">'+esc(nx.l)+'</span><b>'+fCorto(nx.to)+' '+hm(nx.to)+'</b>';})(),
       OPS(role)||role==='cliente'?'<span class="muted">'+(OPS(role)?esc(CL(cli(b)).short):'Documentos')+'</span><b>Docs '+docN(b).join('/')+'</b>':''],
-    prog:dev+'/'+ct.length,btn:btn}),...(OPS(role)||role==='cliente'?{docs:docFalta(b).length>0&&!ct.every(c=>cerrado(b,c))}:{})};
+    prog:(()=>{const rt=ct.filter(c=>IDX[c.status]>=IDX.retiro).length;return rt<ct.length?rt+'/'+ct.length+' retirados':dev+'/'+ct.length+(isImpo(b)?' devueltos':' entregados');})(),btn:btn}),...(OPS(role)||role==='cliente'?{docs:docFalta(b).length>0&&!ct.every(c=>cerrado(b,c))}:{})};
 }
 function kbBookings(role){
   const lm={cubrir:'Por cubrir',retirar:'Por retirar',oper:'En operación',cerrar:'Por cerrar',done:'Completados'};

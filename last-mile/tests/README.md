@@ -41,6 +41,7 @@ Si `require('playwright')` no se encuentra, usar `NODE_PATH=/opt/node22/lib/node
 | 35 Cargado esperando documentos | Cuando Rampas deja un contenedor al 100 % en «Espera de docs», Ruter lo muestra «Cargado · esperando documentos» en el tablero y el detalle (con la rampa donde sigue), no «Listo · asignar chofer»; una carga completa sin espera no cambia |
 | 36 Calendario por mes | En PC y celular: la vista por defecto es el mes con barras de color por día (retiro, entrega, bodega, plazos); al tocar un día se listan abajo sus cosas con hora y color; abre el booking; cambia de mes y vuelve a hoy; Semana y Día siguen |
 | 37 Rampas igual a Control de Rampas | En producción Ruter dibuja el muelle real (solo lectura): MSL 20 rampas sin buffer, CLP 6 rampas y 16 de buffer; esperando docs con booking y tiempo, 20 %, tránsito libera la rampa, la entrada en espera va al buffer; el demo sigue con su muelle simulado |
+| 38 En operación desde el primer retiro | Tablero de bookings: sin retiros va en «Por retirar» (0/N retirados); con el primer contenedor retirado pasa a «En operación» aunque falten otros (1/N retirados); con todos retirados el avance cuenta entregados |
 
 Cómo están hechas: el script de la app vive dentro de una IIFE, así que las pruebas actúan como un usuario (botones con `data-act`, campos del formulario) y leen o preparan datos en `localStorage` (`lib.js`: `act`, `st`, `mod`). Cada tarea nueva del plan agrega su grupo aquí y todo debe quedar en verde antes de fusionar.
 
