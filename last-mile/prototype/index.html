@@ -146,9 +146,11 @@ function tramoTrim(b,c){
 const ADU=[['bl','Liberación de la naviera (BL)'],['lev','Levante de aduana / DMC']];
 const liberado=b=>!isImpo(b)||!!(b.aduana&&b.aduana.bl&&b.aduana.lev);
 /* documentos por booking (L4): [clave, nombre, bloquea el retiro] · BL y levante viven en b.aduana */
-const DOCL={expo:[['bkg','Booking o liberación del vacío',0],['fac','Factura y lista de empaque',0],['dex','Declaración de exportación o DMC',0],['vgm','VGM',0]],
+const DOCL={expo:[['bkg','Booking o liberación del vacío',0],['fac','Factura y lista de empaque',0],['dex','Declaración de exportación o DMC',0],['vgm','Pago de VGM',0]],
   impo:[['bl','BL',1],['lev','Levante o DMC',1],['fac','Factura y lista de empaque',0]]};
-const docL=b=>DOCL[isImpo(b)?'impo':'expo'];
+// el pago de VGM depende de la naviera: CMA CGM no lo cobra (CTM sí); el resto lo pide hasta que se diga otra cosa
+const SIN_VGM=/\bCMA\b/i,pideVgm=b=>!SIN_VGM.test(b.naviera||'');
+const docL=b=>isImpo(b)?DOCL.impo:DOCL.expo.filter(x=>x[0]!=='vgm'||pideVgm(b));
 const docRec=(b,k)=>isImpo(b)&&(k==='bl'||k==='lev')?(b.aduana||{})[k]:(b.dchk||{})[k];
 const docFalta=b=>docL(b).filter(x=>!docRec(b,x[0]));
 const docN=b=>{const L=docL(b);return [L.length-docFalta(b).length,L.length];};
